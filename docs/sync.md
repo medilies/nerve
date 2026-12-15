@@ -64,7 +64,7 @@ one command:
   [drift](#drift), and keeps personal settings, as
   [below](#personal-settings). nerve writes the file in its own form:
   keys sorted, and numbers as JSON writes them. A file nerve makes is
-  readable by you only, since you may keep secrets in it.
+  readable by you only.
 - **Unlists a checkout** that is gone, on a full sync, or whose project
   left the Brain.
 - **Reports what it did.**
@@ -132,17 +132,18 @@ it sees it, and never removes it while the Brain does not set it,
 replaces it. To share it, move it into the Brain with `nerve setting set`
 or `nerve setting add`.
 
-A setting the Brain sets is nerve's once nerve writes it, even where the
-checkout held the same value before.
+A setting the Brain sets is nerve's from then on, even where the
+checkout held the same value before: it goes when the Brain drops it.
 
 ## Drift
 
-A setting the Brain sets, changed in the checkout since nerve last
-wrote it, by `/model` or `/config` say, is drift. `nerve status` and the
-session report name each value here and in the Brain. The next sync
-overwrites it, and reports the value it had. So does a command that
-syncs the checkout, such as `nerve skill add`. Drift never fails a
-command.
+A setting the Brain sets is drift when the checkout holds it otherwise
+than both the Brain and what nerve last wrote: changed or removed
+since, by `/model` or `/config` say, or there before nerve wrote it.
+`nerve status` and the session report name each value here and in the
+Brain. The next sync overwrites it, and reports the value it had. So
+does a command that syncs the checkout, such as `nerve skill add`.
+Drift never fails a command.
 
 A list is taken item by item: an item of the Brain's removed in the
 checkout is drift of that one item, and is put back. Items the Brain

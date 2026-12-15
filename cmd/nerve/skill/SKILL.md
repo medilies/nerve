@@ -15,7 +15,7 @@ nerve acts only when told. `nerve sync` makes the Brain its remote's, then carri
 - Stop and ask only when:
   - their words fit more than one reading. They are not commands: "update my Brain" may mean moving pins, cleaning a list, or syncing. Read them in context, such as what you just offered, and name each option in plain words.
   - a command drops or overwrites: `-f`, `project rm`, `rm --all`. Say what it loses.
-  - a value going into the Brain looks secret, or names the user or this machine. The Brain may be public, and nerve does not look for secrets: such a value belongs in the checkout's `.claude/settings.local.json`, written by hand, where nerve keeps it.
+  - a value going into the Brain looks secret, or names the user or this machine. The Brain may be public, and nerve does not look for secrets: such a value belongs in the checkout's `.claude/settings.local.json`, where nerve keeps it as a personal setting. The user writes it there, or you do on their yes.
 - Never run a command that pushes, such as `update` without `--dry-run`, `setting`, `skill add`, `allow` or `project rm`, unless the user asked for that change.
 - A line that needs action ends with the commands that resolve it, and an error names the commands that settle it. Offer those.
 
@@ -42,7 +42,7 @@ hooks/<script>      # scripts hooks run, as {{brain}}/hooks/<script>
 
 An entry of `projects` lists `skills`, `agents`, `hooks`, `plugins` and `settings`. `common.settings` reach every project; nothing else does. The project's settings are laid: common, then the project, then what nerve adds for plugins, hooks and the session report.
 
-Never edit what nerve writes: `settings.local.json` and the links. Change the Brain through the CLI.
+Never edit what nerve writes in `settings.local.json`, nor the links: change the Brain through the CLI. Only a personal setting, one the Brain does not set, is added there by hand.
 
 To use the Brain's own things here, find what it offers in the Brain, at the path `status` prints on its `brain` line: `skills/` and `agents/`, and in `brain.json` its `hooks` and the skills each entry of `sources` lists.
 
@@ -70,7 +70,7 @@ When a command that changes `brain.json` refuses, it changes nothing, and its er
 
 ## Reading what nerve prints
 
-- **`drift`**: a setting the Brain sets, changed here. The next sync overwrites it, and so does any command that syncs this checkout, such as `skill add`. It never fails a command. Before running one that syncs, ask: keep it (the command the line names), for every project where that is not already what the command does (with `--common`), or let the sync drop it.
+- **`drift`**: a setting the Brain sets, held otherwise here: changed since nerve wrote it, or there before. The next sync overwrites it, and so does any command that syncs this checkout, such as `skill add`. It never fails a command. Before running one that syncs, ask: keep it (the command the line names), for every project where that is not already what the command does (with `--common`), or let the sync drop it.
 - **`personal`**: a setting the Brain does not set, such as an approval. nerve keeps it. Offer to share it only when it looks useful elsewhere.
 - **`problem`**: propose a fix for each.
 - **`note`**: worth knowing, but not wrong. Offer the command it names.
@@ -90,7 +90,7 @@ When a command that changes `brain.json` refuses, it changes nothing, and its er
 
 ## Changing the Brain
 
-To change what Claude Code does, find the setting made for it first: know Claude Code's settings, or search its settings docs. `enableArtifact: false` turns artifacts off, for one. A permission rule on a tool's name is the fallback, when no setting does it. A key nerve does not allow needs `nerve allow add` before `--common` takes it. nerve checks the value of a setting it allows, but not of one `allowedSettings` lists: check that value against Claude Code's settings docs first.
+To change what Claude Code does, find the setting made for it first: know Claude Code's settings, or search its settings docs. `enableArtifact: false` turns artifacts off, for one. A permission rule on a tool's name is the fallback, when no setting does it. nerve checks the value of a setting it allows, but not of one `allowedSettings` lists: check that value against Claude Code's settings docs first.
 
 - Ask whether a change is for this project or every project, when it is unclear. Default to this project.
 - A new own skill or agent: write it in the Brain's `skills/` or `agents/`, then `nerve check && nerve push "<message>" && nerve skill add <name>`. The message follows the Brain's own commit rules: its README, CLAUDE.md or AGENTS.md win over this skill.

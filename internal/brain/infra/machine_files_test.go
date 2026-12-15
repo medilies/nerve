@@ -84,6 +84,21 @@ func TestAStateFileNerveCannotReadStopsOnlyItsOwnTree(t *testing.T) {
 	}
 }
 
+func TestAStateFromAnOlderNerveIsReadWithoutTheKeysItNoLongerHas(t *testing.T) {
+	e := newTestEnv(t)
+	files, _ := NewMachineFiles()
+	e.write(files.statePath("/w/app"), `{"path": "/w/app", "project": "app", "settings": {"model": "opus"}, "before": {"model": "sonnet"}}`)
+
+	st, err := files.State("/w/app")
+
+	if err != nil || st.Project != "app" || st.Settings["model"] != "opus" {
+		t.Errorf("read %+v (%v), want the state without its old before", st, err)
+	}
+	if all, unreadable, err := files.States(); err != nil || unreadable || len(all) != 1 {
+		t.Errorf("states are %+v (%v, unreadable %v), want the old state read", all, err, unreadable)
+	}
+}
+
 func TestStatesReadOnlyFilesNamedLikeAState(t *testing.T) {
 	e := newTestEnv(t)
 	files, _ := NewMachineFiles()

@@ -27,7 +27,8 @@ const usage = `usage: nerve <command>
                                an empty brain.json, commit and push it, then init its path
   sync [--here] [-f]           make the Brain its remote's, then carry it to each checkout this
                                machine lists (--here: only the one around the working directory);
-                               it writes the Brain's settings over drift: values changed here;
+                               it writes the Brain's settings over drift: values here that differ
+                               from the Brain's and from what nerve wrote;
                                -f, --force drops the Brain's commits and changes not pushed
   push [<message>] [-f]        commit everything in the Brain, with <message> or one naming what
                                changed, then push it to its remote;

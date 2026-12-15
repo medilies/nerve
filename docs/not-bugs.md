@@ -40,6 +40,8 @@ Behaviour a review may take for a bug, kept on purpose. A review lists what it f
 ## Settings
 
 - **Sync and status print personal, drifted and overwritten values as they are**, in their lines and the commands that keep them. They are the user's own, in their own checkout, and the session report shows them only to the user.
+- **`project rm` takes out a value the checkout had before nerve, when the Brain sets it the same.** nerve keeps no record of what a file held before it. See [ADR 0018](adr/0018-sync-overwrites-drift.md).
+- **A refused `setting set` or `setting add` does not sync the checkout.** It changes nothing, so there is nothing to sync.
 - **A hook's event is not checked.** Claude Code adds events; a list in nerve would refuse a new one. See the [backlog](backlog.md).
 - **A suggested `nerve allow add` names the setting's own key**, such as `mcpServers.db.headers.X-Api-Key`, not a wider one. Only where needed: allowing more is the user's choice.
 

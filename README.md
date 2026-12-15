@@ -28,10 +28,9 @@ nowhere else.
   project with one command; this checkout drops it at once, and each
   other one at its next sync.
 - **The Brain wins.** A setting the Brain sets is written as the Brain
-  holds it. One Claude Code changed is drift: the session report names
-  it, and the next sync overwrites it, saying what it was. Keep a change
-  with `nerve setting set`. A setting the Brain does not set, such as an
-  approval, is kept. A link that goes missing is made again.
+  holds it, over any [drift](docs/sync.md#drift). A setting the Brain
+  does not set, such as an approval, is kept. A link that goes missing is
+  made again.
 - **Pinned.** Third-party skills sit at a commit. `nerve update` shows
   which of their files changed as it moves the pin, then syncs the
   project here. `--dry-run` shows the same, and moves no pin. See

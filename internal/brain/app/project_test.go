@@ -276,7 +276,7 @@ func TestRemovingAProjectTakesOutWhatItsCheckoutHadAsTheBrainSetsIt(t *testing.T
 	e.must(&recorder{}, e.app.RemoveProject("app", &recorder{}))
 
 	if got := jsonText(e.settings("/w/app")); got != `{}` {
-		t.Errorf("settings are %s, want what the Brain set taken out, since nerve wrote it", got)
+		t.Errorf("settings are %s, want what the Brain set taken out, since the Brain sets it", got)
 	}
 }
 

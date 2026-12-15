@@ -435,7 +435,7 @@ func Gives(settings map[string]any, c Change) bool {
 type Reconciliation struct {
 	Result   map[string]any // what the file holds
 	Next     map[string]any // what nerve wrote of it: what the Brain wants
-	Drift    []Change       // from what the Brain wants to what the file has, changed there since nerve wrote it, and overwritten
+	Drift    []Change       // from what the Brain wants to what the file has, where it differs from what nerve last wrote too; overwritten
 	Personal map[string]any // the file's settings and list items that neither the Brain nor nerve set, kept as they are
 	Changes  []Change       // from what the file has to Result
 	Write    bool           // whether the file must be written
@@ -443,12 +443,12 @@ type Reconciliation struct {
 
 // Reconcile works out what a settings file holding current should hold to
 // match want, given what nerve wrote there last. Every setting want holds is
-// written over what the file has; one changed there since nerve wrote it is
-// drift. A key that leaves want goes while the file holds what nerve wrote;
-// changed since, it is personal, as is a key neither want nor last holds. A
-// list is reconciled item by item: the Brain's items are written, an item
-// nerve wrote that left the Brain goes, and any other item is personal. A
-// file that is gone (current nil) is written anew.
+// written over what the file has; one the file holds otherwise than both
+// want and last is drift. A key that leaves want goes while the file holds
+// what nerve wrote; changed since, it is personal, as is a key neither want
+// nor last holds. A list is reconciled item by item: the Brain's items are
+// written, an item nerve wrote that left the Brain goes, and any other item
+// is personal. A file that is gone (current nil) is written anew.
 func Reconcile(current, last, want map[string]any) Reconciliation {
 	if current == nil {
 		last = nil

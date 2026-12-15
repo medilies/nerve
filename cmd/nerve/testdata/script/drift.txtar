@@ -17,6 +17,11 @@ exec nerve status
 stdout '^drift    .*/proj/.claude/settings.local.json: model is "sonnet" here, "opus" in the Brain: keep it with nerve setting set model sonnet, or drop all drift here with nerve sync --here$'
 grep '"model": "sonnet"' .claude/settings.local.json
 
+# The session report names it, with the same commands.
+exec nerve status --hook
+! stderr .
+stdout '"systemMessage":"nerve: .*\\ndrift    .*/proj/.claude/settings.local.json: model is \\"sonnet\\" here, \\"opus\\" in the Brain: keep it with nerve setting set model sonnet, or drop all drift here with nerve sync --here"\}$'
+
 exec nerve sync --here
 ! stderr .
 stdout '^set      .*/proj/.claude/settings.local.json: model = "opus" \(was "sonnet"\)$'

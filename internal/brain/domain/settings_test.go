@@ -156,20 +156,20 @@ func TestReconcileTakesAnEmptyObjectForNoSetting(t *testing.T) {
 
 // TestReconcileProperties checks Reconcile on every file, last write and
 // Brain made of a few values, as a property: it is idempotent and leaves no
-// drift, it writes
-// what a fresh file gets plus the personal settings, and Strip leaves only
-// personal settings.
+// drift, it keeps the file's own settings and items, it writes what a fresh
+// file gets plus the personal settings, and Strip leaves only personal
+// settings.
 func TestReconcileProperties(t *testing.T) {
 	checkReconcile(t,
 		[]string{"", `1`, `2`, `["p"]`, `["p","q"]`, `{}`, `{"c":1}`},
-		[]string{"", `["p"]`, `["q","p"]`})
+		[]string{"", `["p"]`, `["q","p"]`, `[{"h":1},"p"]`})
 }
 
 // TestReconcilePropertiesWithNestedKeys checks the same properties on
 // settings nested a level or two, as permissions and hooks are.
 func TestReconcilePropertiesWithNestedKeys(t *testing.T) {
 	checkReconcile(t,
-		[]string{"", `1`, `{"c":1}`, `{"c":2}`, `{"c":["p"]}`, `{"c":["q","p"]}`, `{"c":{"d":1}}`, `{"c":{}}`, `{"c":1,"e":["p"]}`},
+		[]string{"", `1`, `{"c":1}`, `{"c":2}`, `{"c":["p"]}`, `{"c":["q","p"]}`, `{"c":{"d":1}}`, `{"c":{}}`, `{"c":1,"e":["p"]}`, `{"c":1,"f":2}`},
 		[]string{"", `{"c":["p"]}`, `{"c":{"d":["p","q"]}}`})
 }
 
@@ -213,6 +213,8 @@ func checkReconcile(t *testing.T, aValues, bValues []string) {
 				if again.Write || len(again.Changes) > 0 || len(again.Drift) > 0 || text(again.Next) != text(rc.Next) || text(again.Personal) != text(rc.Personal) {
 					t.Fatalf("%s: not idempotent: %+v, then %+v", name, rc, again)
 				}
+
+				keepsTheFilesOwn(t, name, current, last, want, written)
 
 				fresh := domain.Reconcile(nil, nil, want)
 				if wantResult := domain.Merge(fresh.Result, rc.Personal); text(unordered(rc.Result)) != text(unordered(wantResult)) {
@@ -263,6 +265,75 @@ func copyObj(o map[string]any) map[string]any {
 		return nil
 	}
 	return obj(nil, text(o))
+}
+
+// keepsTheFilesOwn checks that written keeps each setting and list item of
+// current that neither last nor want holds, and each setting changed since
+// last that want does not set. It skips what the Brain replaces: a leaf
+// want sets as a value, one on the path of one of want's, and one Reconcile
+// takes as a whole since last held another shape there.
+func keepsTheFilesOwn(t *testing.T, name string, current, last, want, written map[string]any) {
+	t.Helper()
+	have, prev, goal, kept := domain.Leaves(current), domain.Leaves(last), domain.Leaves(want), domain.Leaves(written)
+	for k, v := range have {
+		if o, ok := v.(map[string]any); (ok && len(o) == 0) || onPathOf(k, goal) {
+			continue
+		}
+		w, inWant := goal[k]
+		l, inLast := prev[k]
+		wantList, wantIsList := w.([]any)
+		lastList, lastIsList := l.([]any)
+		list, isList := v.([]any)
+		keptList, _ := kept[k].([]any)
+		switch {
+		case replacedWhole(k, prev, goal):
+			continue
+		case isList && (!inWant || wantIsList) && (!inLast || lastIsList):
+			for _, x := range list {
+				if !hasItem(lastList, x) && !hasItem(wantList, x) && !hasItem(keptList, x) {
+					t.Fatalf("%s: dropped the file's own item %s of %s", name, text(x), domain.Dotted(k))
+				}
+			}
+		case !inWant && (!inLast || !reflect.DeepEqual(v, l)) && !reflect.DeepEqual(kept[k], v):
+			t.Fatalf("%s: dropped the file's own %s", name, domain.Dotted(k))
+		}
+	}
+}
+
+// onPathOf says whether a leaf of layer lies on k's path, above or below it.
+func onPathOf(k string, layer map[string]any) bool {
+	for j := range layer {
+		if strings.HasPrefix(k, j+domain.Sep) || strings.HasPrefix(j, k+domain.Sep) {
+			return true
+		}
+	}
+	return false
+}
+
+// replacedWhole says whether a leaf of last lies on k's path, so that
+// Reconcile takes the setting above both as a whole, and want sets it.
+func replacedWhole(k string, last, want map[string]any) bool {
+	for j := range last {
+		root := ""
+		switch {
+		case strings.HasPrefix(k, j+domain.Sep):
+			root = j
+		case strings.HasPrefix(j, k+domain.Sep):
+			root = k
+		default:
+			continue
+		}
+		for g := range want {
+			if g == root || strings.HasPrefix(g, root+domain.Sep) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func hasItem(l []any, x any) bool {
+	return slices.ContainsFunc(l, func(y any) bool { return reflect.DeepEqual(x, y) })
 }
 
 func emptyLeaf(o map[string]any, k string) bool {

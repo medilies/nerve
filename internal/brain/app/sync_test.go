@@ -711,6 +711,54 @@ func TestASettingTheBrainDoesNotSetIsPersonalAndReportedOnce(t *testing.T) {
 	}
 }
 
+func TestASyncThatFindsOnlyAPersonalSettingIsUpToDate(t *testing.T) {
+	e := newEnv(t)
+	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
+	e.must(e.sync("/w/app", app.SyncOptions{}))
+	e.trees.settings["/w/app/.claude/settings.local.json"]["outputStyle"] = "terse"
+
+	r := e.must(e.sync("/w/app", app.SyncOptions{}))
+
+	contains(t, r, "app is up to date at aaaaaaa in /w/app")
+}
+
+func TestAFirstSyncOverwritesWhatTheCheckoutHeldAndSaysWhatItWas(t *testing.T) {
+	e := newEnv(t)
+	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
+	e.trees.settings["/w/app/.claude/settings.local.json"] = map[string]any{"model": "sonnet"}
+
+	r := e.must(e.sync("/w/app", app.SyncOptions{}))
+
+	contains(t, r, `set      /w/app/.claude/settings.local.json: model = "opus" (was "sonnet")`)
+	if e.settings("/w/app")["model"] != "opus" {
+		t.Errorf("settings are %v, want the Brain's value", e.settings("/w/app"))
+	}
+}
+
+func TestASyncOfAMovedCheckoutOverwritesWhatItHoldsOtherwise(t *testing.T) {
+	e := newEnv(t)
+	e.ownSkill("go-stack")
+	p := e.listed("app", "/w/old")
+	p.Skills, p.Settings = []string{"go-stack"}, map[string]any{"model": "opus"}
+	e.must(e.sync("/w/old", app.SyncOptions{}))
+	links, settings := e.trees.links, copySettings(e.settings("/w/old")) // as moved, with .git, to /w/new
+	e.trees.links = map[string]string{}
+	for path, target := range links {
+		e.trees.links[strings.Replace(path, "/w/old", "/w/new", 1)] = target
+	}
+	settings["model"] = "sonnet"
+	e.trees.settings["/w/new/.claude/settings.local.json"] = settings
+	e.checkout("/w/new")
+	e.machine.machine.Checkouts = []domain.Checkout{{Path: "/w/new", Project: "app"}}
+
+	r := e.must(e.sync("/w/new", app.SyncOptions{Here: true}))
+
+	contains(t, r, `set      /w/new/.claude/settings.local.json: model = "opus" (was "sonnet")`)
+	if e.settings("/w/new")["model"] != "opus" {
+		t.Errorf("settings are %v, want the Brain's value", e.settings("/w/new"))
+	}
+}
+
 func TestAListedCheckoutGitCannotLocateNamesTheFix(t *testing.T) {
 	e := newEnv(t)
 	e.listed("app", "/w/app")

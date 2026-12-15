@@ -125,7 +125,7 @@ What a command says it did and found, one event at a time: links made or removed
 _Avoid_: log, output
 
 **Drift**:
-A setting, or one item of a list, that the Brain sets and that its file holds otherwise than nerve last wrote it; nerve reports it, and the next sync overwrites it.
+A setting the Brain sets that its file holds otherwise than both the Brain and what nerve last wrote there: changed or removed since, or there before nerve wrote it. For a list, an item of the Brain's that nerve wrote, gone from the file. nerve reports it, and the next sync overwrites it.
 _Avoid_: out of sync, divergence, conflict
 
 **Personal setting**:
