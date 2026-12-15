@@ -94,7 +94,7 @@ func TestAllowOfAWiderKeyDropsTheKeysItCovers(t *testing.T) {
 func TestAllowRmDropsKeysAndPushes(t *testing.T) {
 	e := newEnv(t)
 	e.brain.m.AllowedSettings = []string{"effortLevel", "statusLine", "modelSettings"}
-	e.brain.m.Common = map[string]any{"effortLevel": "high"} // nerve allows it itself
+	e.brain.m.UserSettings = map[string]any{"effortLevel": "high"} // nerve allows it itself
 	r := &recorder{}
 
 	e.must(r, e.app.RemoveAllowedSettings([]string{"effortLevel", "modelSettings"}, r))
@@ -134,14 +134,14 @@ func TestAllowRmRefusesAKeyAProjectsSettingsHold(t *testing.T) {
 	}
 }
 
-func TestAllowRmRefusesAKeyCommonSettingsHold(t *testing.T) {
+func TestAllowRmRefusesAKeyUserSettingsHold(t *testing.T) {
 	e := newEnv(t)
 	e.brain.m.AllowedSettings = []string{"statusLine"}
-	e.brain.m.Common = map[string]any{"statusLine": map[string]any{"command": "x"}}
+	e.brain.m.UserSettings = map[string]any{"statusLine": map[string]any{"command": "x"}}
 
 	err := e.app.RemoveAllowedSettings([]string{"statusLine"}, &recorder{})
 
-	if want := "common.settings.statusLine.command holds it: nerve setting rm --common statusLine.command first"; err == nil || err.Error() != want {
+	if want := "user.settings.statusLine.command holds it: nerve setting rm --user statusLine.command first"; err == nil || err.Error() != want {
 		t.Errorf("got %v, want %q", err, want)
 	}
 }
@@ -189,11 +189,11 @@ func TestCheckNotesKeysNerveAllowsItselfWithoutFailing(t *testing.T) {
 func TestAllowRmQuotesForTheShellAKeyThatNeedsIt(t *testing.T) {
 	e := newEnv(t)
 	e.brain.m.AllowedSettings = []string{`extraKnownMarketplaces."acme.tools"`}
-	e.brain.m.Common = map[string]any{"extraKnownMarketplaces": map[string]any{"acme.tools": map[string]any{"source": "x"}}}
+	e.brain.m.UserSettings = map[string]any{"extraKnownMarketplaces": map[string]any{"acme.tools": map[string]any{"source": "x"}}}
 
 	err := e.app.RemoveAllowedSettings([]string{`extraKnownMarketplaces."acme.tools"`}, &recorder{})
 
-	if want := `common.settings.extraKnownMarketplaces."acme.tools".source holds it: nerve setting rm --common 'extraKnownMarketplaces."acme.tools".source' first`; err == nil || err.Error() != want {
+	if want := `user.settings.extraKnownMarketplaces."acme.tools".source holds it: nerve setting rm --user 'extraKnownMarketplaces."acme.tools".source' first`; err == nil || err.Error() != want {
 		t.Errorf("got %v, want %q", err, want)
 	}
 }

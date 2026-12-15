@@ -193,7 +193,7 @@ func (a App) RemoveProject(name string, r Reporter) error {
 // that moved still holds, so that cleaning it takes that out: the links
 // that point where nerve points its own, into the Brain's skills/ or
 // agents/ or at its own skill, and the settings it would write for project
-// p, common and nerve's own included. Only a tree where nerve's own skill
+// p, nerve's own included. Only a tree where nerve's own skill
 // is linked was synced: in any other, the links and settings are the
 // user's. A third-party skill's link is left, since its folder cannot be
 // told from another one.

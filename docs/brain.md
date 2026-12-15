@@ -4,7 +4,7 @@ A Brain is a git repo you own, pushed to a remote its branch tracks.
 nerve knows nothing about what is in it beyond its layout:
 
 ```text
-brain.json          # allowed settings, third-party pins, hooks, common settings, projects
+brain.json          # allowed settings, third-party pins, hooks, user settings, projects
 skills/<name>/      # own skills
 agents/<name>.md    # own agents
 hooks/<script>      # scripts hooks run, referenced as {{brain}}/hooks/<script>
@@ -34,7 +34,7 @@ reasoning is in [ADR 0005](adr/0005-projects-opt-in.md),
       "command": "{{brain}}/hooks/go-fmt.sh"
     }
   },
-  "common": {
+  "user": {
     "settings": {"syncClaudeAiSkills": false}
   },
   "projects": {
@@ -75,9 +75,14 @@ reasoning is in [ADR 0005](adr/0005-projects-opt-in.md),
     machine holds it, and moves no pin.
 - **`hooks`** defines Claude Code hooks by name. `{{brain}}` in any
   value becomes the Brain's checkout path.
-- **`common.settings`** holds the only settings that reach more than
-  one project: every listed project gets them. Skills, agents, hooks
-  and plugins are never common.
+- **`user.settings`** holds your user settings. A full `nerve sync`
+  writes them in `~/.claude/settings.json` on each machine, the only
+  file nerve writes outside a listed project. Skills, agents, hooks and
+  plugins never go there.
+  - Claude Code reads that file in every project, and a project's own
+    value of a setting wins over it.
+  - A tool denied there is denied in every project: a project cannot
+    allow it again.
 - **`projects`** lists what each project gets, each item once, under a
   name you choose, never a path or a remote.
 
@@ -121,8 +126,9 @@ A Brain holds only allowed settings, and everything under them:
 `check`, `sync` and `push` refuse any other setting, and a value of
 one nerve allows that does not fit, as `setting set` and `setting add`
 do.
-Write any other setting in the checkout's `.claude/settings.local.json`
-yourself: nerve keeps it there as a personal setting.
+Write any other setting in the checkout's `.claude/settings.local.json`,
+or in `~/.claude/settings.json`, yourself: nerve keeps it there as a
+personal setting.
 
 What an allowed setting holds is yours to judge: nerve does not look for
 secrets in it. A Brain may be public, so keep secrets, home paths and
@@ -156,7 +162,7 @@ checkout. nerve rewrites the file when it changes it.
 ```
 
 - **State**, under `state/`, is what nerve last did to each working
-  tree, never kept in the project.
+  tree and to `~/.claude/settings.json`, never kept in the project.
 
 These files are readable by you only.
 

@@ -40,7 +40,7 @@ func copySettings(s map[string]any) map[string]any {
 func copyManifest(m domain.Manifest) domain.Manifest {
 	c := m
 	c.Sources = slices.Clone(m.Sources)
-	c.Common = copySettings(m.Common)
+	c.UserSettings = copySettings(m.UserSettings)
 	c.Projects = map[string]*domain.Project{}
 	for name, p := range m.Projects {
 		q := *p
@@ -198,11 +198,14 @@ func (s *fakeSources) Committed(repo, sha string) (time.Time, error) {
 }
 
 type fakeMachine struct {
-	machine    domain.Machine
-	missing    bool
-	fail       map[string]error // by method, such as "SaveState"
-	states     map[string]domain.TreeState
-	unreadable map[string]bool // checkouts whose state file cannot be read
+	machine        domain.Machine
+	missing        bool
+	fail           map[string]error // by method, such as "SaveState"
+	states         map[string]domain.TreeState
+	unreadable     map[string]bool // checkouts whose state file cannot be read
+	user           domain.FileState
+	userUnreadable bool
+	noHome         bool // the user's home folder is unknown
 }
 
 func (m *fakeMachine) Load() (domain.Machine, error) {
@@ -278,6 +281,31 @@ func (m *fakeMachine) States() ([]domain.TreeState, bool, error) {
 	}
 	return states, len(m.unreadable) > 0, nil
 }
+
+func (m *fakeMachine) UserState() (domain.FileState, error) {
+	if m.userUnreadable {
+		return domain.FileState{}, fmt.Errorf("%w at /cfg/nerve/user.json", app.ErrUnreadable)
+	}
+	return domain.FileState{Settings: copySettings(m.user.Settings), Personal: slices.Clone(m.user.Personal)}, nil
+}
+
+func (m *fakeMachine) SaveUserState(st domain.FileState) error {
+	if err := m.fail["SaveUserState"]; err != nil {
+		return err
+	}
+	m.user, m.userUnreadable = st, false
+	return nil
+}
+
+func (m *fakeMachine) UserSettingsPath() (string, error) {
+	if m.noHome {
+		return "", errors.New("$HOME is not defined")
+	}
+	return userPath, nil
+}
+
+// userPath is where the user's own settings file is.
+const userPath = "/home/u/.claude/settings.json"
 
 // fakeTrees is working trees in memory: folders, links, the team's real
 // files, settings files, what git ignores, and one exclude block per repo.
@@ -556,6 +584,9 @@ func (e *env) ownSkill(name string) domain.Skill {
 }
 
 func (e *env) project(name string) *domain.Project { return e.brain.m.Projects[name] }
+
+// userFile is what the user's own settings file holds, nil when missing.
+func (e *env) userFile() map[string]any { return e.trees.settings[userPath] }
 
 func (e *env) settings(dir string) map[string]any {
 	return e.trees.settings[dir+"/.claude/settings.local.json"]

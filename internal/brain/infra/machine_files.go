@@ -155,7 +155,7 @@ type linkState struct {
 
 func (st treeState) domain() domain.TreeState {
 	domain.Numbers(st.Settings)
-	d := domain.TreeState{Path: st.Path, Repo: st.Repo, Project: st.Project, Settings: st.Settings, Personal: st.Personal, Commit: st.Commit, Links: map[string]domain.Link{}}
+	d := domain.TreeState{Path: st.Path, Repo: st.Repo, Project: st.Project, FileState: domain.FileState{Settings: st.Settings, Personal: st.Personal}, Commit: st.Commit, Links: map[string]domain.Link{}}
 	for rel, l := range st.Links {
 		d.Links[rel] = domain.Link(l)
 	}
@@ -195,6 +195,35 @@ func (f MachineFiles) DropState(dir string) error {
 		return err
 	}
 	return nil
+}
+
+// userState is the user's settings file's state as kept on disk.
+type userState struct {
+	Settings map[string]any `json:"settings,omitempty"`
+	Personal []string       `json:"personal,omitempty"`
+}
+
+func (f MachineFiles) userStatePath() string { return filepath.Join(f.dir, "state", "user.json") }
+
+func (f MachineFiles) UserState() (domain.FileState, error) {
+	var st userState
+	if err := readJSON(f.userStatePath(), &st); err != nil {
+		return domain.FileState{}, fmt.Errorf("%w at %s: %v", app.ErrUnreadable, f.userStatePath(), err)
+	}
+	domain.Numbers(st.Settings)
+	return domain.FileState(st), nil
+}
+
+func (f MachineFiles) SaveUserState(st domain.FileState) error {
+	return writeJSON(f.userStatePath(), userState(st), private)
+}
+
+func (MachineFiles) UserSettingsPath() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".claude", "settings.json"), nil
 }
 
 // statePattern matches the names statePath gives, and no other file in the

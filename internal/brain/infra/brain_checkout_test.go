@@ -50,7 +50,7 @@ func TestManifestRoundTripsAsAPersonWouldWriteIt(t *testing.T) {
       "command": "{{brain}}/hooks/fmt.sh"
     }
   },
-  "common": {
+  "user": {
     "settings": {
       "cleanupPeriodDays": 30,
       "permissions": {
@@ -78,7 +78,7 @@ func TestManifestRoundTripsAsAPersonWouldWriteIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.Common["cleanupPeriodDays"] != int64(30) || m.Projects["app"].Settings["model"] != "opus" || m.Hooks["fmt"].Event != "PostToolUse" || !slices.Equal(m.AllowedSettings, []string{"statusLine"}) {
+	if m.UserSettings["cleanupPeriodDays"] != int64(30) || m.Projects["app"].Settings["model"] != "opus" || m.Hooks["fmt"].Event != "PostToolUse" || !slices.Equal(m.AllowedSettings, []string{"statusLine"}) {
 		t.Errorf("loaded %+v", m)
 	}
 	if err := brain.Save(m); err != nil {
@@ -104,7 +104,8 @@ func TestLoadRefusesUnknownKeysAndInvalidValues(t *testing.T) {
 		`{"projects": {"app": {"skills": "x"}}}`:             `brain.json: "skills" cannot be a string`,
 		`["x"]`:                                              "brain.json: must hold a JSON object",
 		`{"projects": {}`:                                    "brain.json: unexpected end of JSON input",
-		`{"common": {"settings": {"x": null}}}`:              "brain.json: common.settings.x: settings cannot hold null",
+		`{"user": {"settings": {"x": null}}}`:                "brain.json: user.settings.x: settings cannot hold null",
+		`{"common": {"settings": {"model": "opus"}}}`:        `brain.json: unknown key "common": move its settings to "user": {"settings": {...}}`,
 		`{"projects": {"app": {"settings": {"a": [null]}}}}`: "brain.json: projects.app.settings.a: settings cannot hold null",
 	} {
 		e.write(e.path("brain/brain.json"), content)
@@ -381,29 +382,29 @@ func TestHeadOfAPlainFolderInsideARepoIsEmpty(t *testing.T) {
 func TestSettingsRoundTripTheManifestWithEveryDigit(t *testing.T) {
 	e := newTestEnv(t)
 	b := NewBrainCheckout(e.path("brain"))
-	m := domain.Manifest{Common: map[string]any{"big": domain.ParseValue("9007199254740993"), "f": domain.ParseValue("1.5"), "n": domain.ParseValue("2.0")}}
+	m := domain.Manifest{UserSettings: map[string]any{"big": domain.ParseValue("9007199254740993"), "f": domain.ParseValue("1.5"), "n": domain.ParseValue("2.0")}}
 
 	if err := b.Save(m); err != nil {
 		t.Fatal(err)
 	}
 	got, err := b.Load()
 
-	if err != nil || !reflect.DeepEqual(got.Common, m.Common) {
-		t.Errorf("loaded %v (%v), want %v", got.Common, err, m.Common)
+	if err != nil || !reflect.DeepEqual(got.UserSettings, m.UserSettings) {
+		t.Errorf("loaded %v (%v), want %v", got.UserSettings, err, m.UserSettings)
 	}
 }
 
 func TestSettingsRoundTripTheManifestWithFloatsBeyondInt64(t *testing.T) {
 	e := newTestEnv(t)
 	b := NewBrainCheckout(e.path("brain"))
-	m := domain.Manifest{Common: map[string]any{"a": domain.ParseValue("1e19"), "b": domain.ParseValue("1e20")}}
+	m := domain.Manifest{UserSettings: map[string]any{"a": domain.ParseValue("1e19"), "b": domain.ParseValue("1e20")}}
 
 	if err := b.Save(m); err != nil {
 		t.Fatal(err)
 	}
 	got, err := b.Load()
-	if err != nil || !reflect.DeepEqual(got.Common, m.Common) {
-		t.Fatalf("loaded %#v (%v), want %#v", got.Common, err, m.Common)
+	if err != nil || !reflect.DeepEqual(got.UserSettings, m.UserSettings) {
+		t.Fatalf("loaded %#v (%v), want %#v", got.UserSettings, err, m.UserSettings)
 	}
 
 	if err := b.Save(got); err != nil {
@@ -414,15 +415,15 @@ func TestSettingsRoundTripTheManifestWithFloatsBeyondInt64(t *testing.T) {
 func TestSettingsRoundTripTheManifestWithAWholeNumberBeyondInt64(t *testing.T) {
 	e := newTestEnv(t)
 	b := NewBrainCheckout(e.path("brain"))
-	m := domain.Manifest{Common: map[string]any{"a": map[string]any{"uid": domain.ParseValue("18446744073709551616")}}}
+	m := domain.Manifest{UserSettings: map[string]any{"a": map[string]any{"uid": domain.ParseValue("18446744073709551616")}}}
 
 	if err := b.Save(m); err != nil {
 		t.Fatal(err)
 	}
 	got, err := b.Load()
 
-	if err != nil || !reflect.DeepEqual(got.Common, m.Common) {
-		t.Errorf("loaded %#v (%v), want %#v", got.Common, err, m.Common)
+	if err != nil || !reflect.DeepEqual(got.UserSettings, m.UserSettings) {
+		t.Errorf("loaded %#v (%v), want %#v", got.UserSettings, err, m.UserSettings)
 	}
 }
 

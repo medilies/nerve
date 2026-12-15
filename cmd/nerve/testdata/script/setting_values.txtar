@@ -13,17 +13,17 @@ stderr '"bypassPermissions" does not take effect from a project''s settings: set
 stderr 'cleanupPeriodDays must be a whole number of days, at least 1'
 ! grep 'model|defaultMode|cleanupPeriodDays' $HOME/brain/brain.json
 
-exec nerve setting set --common attribution.commit ''
-exec nerve setting set --common modelSettings.claude-opus-5-5.effortLevel high
-! exec nerve setting set --common effortLevel max
+exec nerve setting set --user attribution.commit ''
+exec nerve setting set --user modelSettings.claude-opus-5-5.effortLevel high
+! exec nerve setting set --user effortLevel max
 stderr 'effortLevel must be one of "low", "medium", "high" or "xhigh"'
-exec nerve setting set --common statusLine '{"type":"command","command":"x"}'
+exec nerve setting set --user statusLine '{"type":"command","command":"x"}'
 grep '^        "type": "command"$' $HOME/brain/brain.json
 
 # A value edited by hand that Claude Code would refuse is a problem.
 exec sh -c 'sed "s/\"commit\": \"\"/\"commit\": true/" $HOME/brain/brain.json > x && mv x $HOME/brain/brain.json'
 ! exec nerve check
-stdout 'common.settings.attribution: must be false, or hold commit and pr as text and sessionUrl as true or false'
+stdout 'user.settings.attribution: must be false, or hold commit and pr as text and sessionUrl as true or false'
 
 -- brain/brain.json --
 {"allowedSettings": ["statusLine"]}

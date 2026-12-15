@@ -99,6 +99,36 @@ func TestAStateFromAnOlderNerveIsReadWithoutTheKeysItNoLongerHas(t *testing.T) {
 	}
 }
 
+func TestUserStateStaysOnTheMachine(t *testing.T) {
+	newTestEnv(t)
+	files, _ := NewMachineFiles()
+
+	if st, err := files.UserState(); err != nil || st.Settings != nil {
+		t.Fatalf("a new user state is %+v (%v)", st, err)
+	}
+	st := domain.FileState{Settings: map[string]any{"cleanupPeriodDays": int64(30)}, Personal: []string{"theme"}}
+	if err := files.SaveUserState(st); err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := files.UserState(); err != nil || !reflect.DeepEqual(got, st) {
+		t.Errorf("read back %+v (%v)", got, err)
+	}
+	if all, unreadable, _ := files.States(); len(all) > 0 || unreadable {
+		t.Errorf("states are %+v (unreadable %v), want the user state not among them", all, unreadable)
+	}
+}
+
+func TestAUserStateNerveCannotReadSaysSo(t *testing.T) {
+	e := newTestEnv(t)
+	files, _ := NewMachineFiles()
+	e.write(e.config("state/user.json"), "{")
+
+	if _, err := files.UserState(); !errors.Is(err, app.ErrUnreadable) {
+		t.Errorf("got %v, want it unreadable", err)
+	}
+}
+
 func TestStatesReadOnlyFilesNamedLikeAState(t *testing.T) {
 	e := newTestEnv(t)
 	files, _ := NewMachineFiles()
@@ -189,5 +219,31 @@ func TestStateStaysOnTheMachine(t *testing.T) {
 	}
 	if got, _ := files.State("/w/app"); got.Project != "" {
 		t.Errorf("a dropped state reads %+v", got)
+	}
+}
+
+func TestUserSettingsPathIsInTheHomeClaudeFolderWhateverConfigFolderIsSet(t *testing.T) {
+	e := newTestEnv(t)
+	t.Setenv("CLAUDE_CONFIG_DIR", e.path("elsewhere"))
+	f, err := NewMachineFiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got, err := f.UserSettingsPath(); got != e.path(".claude/settings.json") || err != nil {
+		t.Errorf("path %s (%v), want %s", got, err, e.path(".claude/settings.json"))
+	}
+}
+
+func TestUserSettingsPathWithoutAHomeFolderSaysSo(t *testing.T) {
+	newTestEnv(t)
+	f, err := NewMachineFiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", "")
+
+	if got, err := f.UserSettingsPath(); got != "" || err == nil {
+		t.Errorf("path %q (%v), want an error", got, err)
 	}
 }

@@ -19,8 +19,9 @@ exec nerve setting set model opus
 stdout '^set      brain.json \(project app\): model = "opus"$'
 exec nerve setting add permissions.deny Cron
 stdout '^set      brain.json \(project app\): permissions.deny = \["Cron"\]$'
-exec nerve setting set outputStyle terse --common
-stdout '^set      brain.json \(common\): outputStyle = "terse"$'
+exec nerve setting set outputStyle terse --user
+stdout '^set      brain.json \(user settings\): outputStyle = "terse"$'
+stdout '^set      .*/\.claude/settings\.json: outputStyle = "terse"$'
 mkdir ../brain/skills/tdd
 cp ../tdd.md ../brain/skills/tdd/SKILL.md
 exec nerve push 'add tdd'
@@ -35,10 +36,10 @@ exec nerve status
 stdout '^project  app: 1 skill, 1 agent, 1 hook, 1 plugin, 2 settings$'
 exec nerve check
 stdout 'no problems'
-exec nerve setting rm permissions.deny=Cron --all
+exec nerve setting rm permissions.deny=Cron
 stdout '^dropped  setting permissions.deny=Cron from project app$'
-exec nerve setting rm outputStyle --common
-stdout '^dropped  setting outputStyle from common$'
+exec nerve setting rm outputStyle --user
+stdout '^dropped  setting outputStyle from user settings$'
 exec nerve setting rm model
 stdout '^dropped  setting model from project app$'
 exec nerve plugin rm gopls@claude-plugins-official

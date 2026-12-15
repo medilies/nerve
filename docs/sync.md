@@ -3,9 +3,10 @@
 nerve changes a project only when you tell it to. Each direction has
 one command:
 
-- `nerve sync` brings the remote to this machine: the Brain, then every
-  checkout this machine lists. `nerve sync --here` does the one around
-  the working directory.
+- `nerve sync` brings the remote to this machine: the Brain, then your
+  user settings file and every checkout this machine lists.
+  `nerve sync --here` does only the checkout around the working
+  directory.
 - `nerve push` brings this machine to the remote.
 - `nerve project add` lists the checkout around the working directory,
   then syncs it.
@@ -18,6 +19,9 @@ one command:
   - They sync it even when they change nothing, such as an item listed
     already, so a checkout behind the Brain catches up.
   - Like any sync, they overwrite its drift.
+  - With `--user`, the setting commands sync your user settings file
+    instead, from any folder. They refuse up front a file a sync would
+    refuse.
 - `add` and `rm` take several names of one kind, in one push. If one
   name is refused, they change nothing.
 - At each session start, the [session report](#the-session-report) says
@@ -37,6 +41,16 @@ one command:
   - A sync that cannot run, such as `--here` outside a listed checkout,
     or that would refuse the checkout `--here` names, leaves the Brain
     as it is.
+- **Writes your user settings** in `~/.claude/settings.json`, on a full
+  sync only. It writes them over [drift](#drift), and keeps personal
+  settings.
+  - It makes the file, and `~/.claude`, only when the Brain holds user
+    settings.
+  - It reads no other config folder, such as one `CLAUDE_CONFIG_DIR`
+    names.
+  - It refuses a file that is a link, one in a linked `~/.claude`, or
+    one that does not hold a JSON object. It reports it, and still syncs
+    every checkout.
 - **Refuses a checkout** where git tracks `.claude/settings.local.json`,
   or does not ignore it: add `**/.claude/settings.local.json` to your
   global git ignore file. nerve never edits `.gitignore`.
@@ -57,10 +71,10 @@ one command:
     reported and keeps the link it had. The rest of the project syncs.
   - If the block is damaged, say its end line is gone, sync refuses
     the checkout, before it links anything, until you fix it by hand.
-- **Writes `.claude/settings.local.json`**: common settings, then the
-  project's, then its plugins (`enabledPlugins`), hooks and the session
-  report's hook. Objects merge key by key, arrays are joined without
-  repeats, and anything else in a later layer wins. It writes them over
+- **Writes `.claude/settings.local.json`**: the project's settings, then
+  its plugins (`enabledPlugins`), hooks and the session report's hook.
+  Objects merge key by key, arrays are joined without repeats, and
+  anything else in a later layer wins. It writes them over
   [drift](#drift), and keeps personal settings, as
   [below](#personal-settings). nerve writes the file in its own form:
   keys sorted, and numbers as JSON writes them. A file nerve makes is
@@ -113,9 +127,9 @@ upstream.
 Every listed project's `settings.local.json` holds a `SessionStart`
 hook that runs `nerve status --hook`. Each session in the project starts
 with a short report: what the Brain has not pushed, how the checkout
-stands against the Brain, how many changes wait for `nerve sync`, drift,
-and problems. Each line that needs action ends with the command that
-resolves it.
+stands against the Brain, how many changes wait for `nerve sync` in the
+checkout and in your user settings file, drift, and problems. Each line
+that needs action ends with the command that resolves it.
 
 - It changes nothing, and reads only this machine: commits on the
   remote count once a sync brings them.
@@ -124,9 +138,10 @@ resolves it.
 
 ## Personal settings
 
-A setting the Brain does not set, and nerve never wrote, is personal:
-one the checkout had before nerve, say, or an approval Claude Code
-adds to `permissions.allow`. nerve keeps it, reports it the first time
+A setting the Brain does not set, and nerve never wrote, is personal,
+in a checkout's file or in your user settings file: one the file had
+before nerve, say, or an approval Claude Code adds to
+`permissions.allow`. nerve keeps it, reports it the first time
 it sees it, and never removes it while the Brain does not set it,
 `project rm` included. Once the Brain sets the key, the Brain's value
 replaces it. To share it, move it into the Brain with `nerve setting set`
@@ -137,8 +152,9 @@ checkout held the same value before: it goes when the Brain drops it.
 
 ## Drift
 
-A setting the Brain sets is drift when the checkout holds it otherwise
-than both the Brain and what nerve last wrote: changed or removed
+A setting the Brain sets is drift when its file, a checkout's or your
+user settings file, holds it otherwise than both the Brain and what
+nerve last wrote: changed or removed
 since, by `/model` or `/config` say, or there before nerve wrote it.
 `nerve status` and the session report name each value here and in the
 Brain. The next sync overwrites it, and reports the value it had. So
@@ -160,19 +176,20 @@ Each drift line ends with the commands that resolve it:
   removed from a list.
   - For a checkout of another project, the command names it with
     `--project`.
-  - For a key or item removed here that `common` gives, the command is
-    `--common`, or `--all` when the project gives it too: it takes it out
-    of every project.
+  - For your user settings file, the command takes `--user`.
   - For a setting nerve writes for a plugin or hook, there is none: keep
     the change with `nerve plugin rm` or `nerve hook rm`, or drop it.
 - Drop it, with all the checkout's drift, with `nerve sync --here`, run
-  in it, or every checkout's with `nerve sync`.
+  in it, or every file's with `nerve sync`.
 
 ## What leaves the Brain leaves the project
 
-- A setting, skill or agent taken out of a project, or out of every
-  project with `rm --all`, is removed from each checkout at its next
-  sync. A key changed there since stays, as a personal setting.
+- A setting, skill or agent taken out of a project, or a skill or agent
+  out of every project with `rm --all`, is removed from each checkout at
+  its next sync. A user setting taken out with `setting rm --user`
+  leaves your user settings file at once, and on each other machine at
+  its next full sync. A key changed there since stays, as a personal
+  setting.
 - Only `skill rm` and `agent rm` take a skill or agent out of a
   project. A link that is gone, as after `git clean -x`, is made again
   at the next sync, and so is a settings file that is gone.
@@ -204,5 +221,5 @@ order it does not list.
   name, in every worktree of the repo. Files the team already committed
   are not affected.
 - Skills you upload to claude.ai reach every Claude Code session signed
-  into that account. `syncClaudeAiSkills: false`, in your user settings
-  or `common`, stops that.
+  into that account. `syncClaudeAiSkills: false`, in your user settings,
+  stops that.

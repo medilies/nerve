@@ -87,33 +87,16 @@ func TestDriftEndsWithTheCommandsThatKeepOrDropIt(t *testing.T) {
 	}
 }
 
-func TestDriftOfWhatCommonGivesIsKeptInEveryProject(t *testing.T) {
-	for _, c := range []struct {
-		name    string
-		project map[string]any
-		drift   func(settings map[string]any)
-		want    string
-	}{
-		{"a key removed", nil, func(s map[string]any) { delete(s, "model") },
-			`keep it in every project with nerve setting rm --common model, or`},
-		{"a key the project gives too, removed", map[string]any{"model": "opus"}, func(s map[string]any) { delete(s, "model") },
-			`keep it in every project with nerve setting rm --all model, or`},
-		{"a value changed", nil, func(s map[string]any) { s["model"] = "sonnet" },
-			`keep it with nerve setting set model sonnet, or`},
-	} {
-		e := newEnv(t)
-		e.brain.m.Common = map[string]any{"model": "opus"}
-		e.listed("app", "/w/app").Settings = c.project
-		e.must(e.sync("/w/app", app.SyncOptions{}))
-		c.drift(e.settings("/w/app"))
-		r := &recorder{}
+func TestDriftOfARemovedKeyIsKeptByRemovingItFromTheProject(t *testing.T) {
+	e := newEnv(t)
+	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
+	e.must(e.sync("/w/app", app.SyncOptions{}))
+	delete(e.settings("/w/app"), "model")
+	r := &recorder{}
 
-		e.must(r, e.app.Status(target("/w/app"), r))
+	e.must(r, e.app.Status(target("/w/app"), r))
 
-		if !strings.Contains(r.String(), c.want) {
-			t.Errorf("%s: events lack %q:\n%s", c.name, c.want, r)
-		}
-	}
+	contains(t, r, `keep it with nerve setting rm model, or`)
 }
 
 func TestDriftInAnotherCheckoutNamesItsProject(t *testing.T) {

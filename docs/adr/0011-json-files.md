@@ -1,6 +1,6 @@
 # JSON for brain.json and the machine file
 
-Status: accepted, 2026-11-21. Replaces `brain.toml` with `brain.json`, and `config.toml` with `config.json`.
+Status: accepted, 2026-11-21. Replaces `brain.toml` with `brain.json`, and `config.toml` with `config.json`. The `common` key replaced by `user` with [ADR 0019](0019-user-settings-replace-common.md).
 
 ## Context
 

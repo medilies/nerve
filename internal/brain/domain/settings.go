@@ -17,17 +17,29 @@ import (
 // to its working tree.
 const LocalSettings = ".claude/settings.local.json"
 
+// UserSettingsFile is the user's own settings file, where nerve writes the
+// user settings.
+const UserSettingsFile = "~/.claude/settings.json"
+
 // BrainPlaceholder in any settings string becomes the Brain's checkout path.
 const BrainPlaceholder = "{{brain}}"
 
-// Want is what a project's settings.local.json should hold: common settings,
-// then the project's, then what nerve adds for its plugins, hooks and
-// session report; {{brain}} filled in.
+// Want is what a project's settings.local.json should hold: the project's
+// settings, then what nerve adds for its plugins, hooks and session report;
+// {{brain}} filled in.
 func Want(m Manifest, p *Project, reportCmd string, brainDir string) map[string]any {
-	want := Merge(nil, m.Common)
-	want = Merge(want, p.Settings)
+	want := Merge(nil, p.Settings)
 	want = Merge(want, Generated(m, p, reportCmd))
 	return FillBrain(want, brainDir).(map[string]any)
+}
+
+// UserWant is what nerve writes in the user's own settings file: the Brain's
+// user settings, {{brain}} filled in; nil when it has none.
+func UserWant(m Manifest, brainDir string) map[string]any {
+	if len(m.UserSettings) == 0 {
+		return nil
+	}
+	return FillBrain(Merge(nil, m.UserSettings), brainDir).(map[string]any)
 }
 
 // Generated is what a project's plugins, hooks and session report add to
@@ -410,32 +422,23 @@ type Change struct {
 	Item   bool
 	Before string
 	After  string
-	Leaf   string // the key as a leaf path
-	Value  any    // for an item, the item
 }
 
-// Gives says whether settings give the setting a change is to: at, under
-// or above a key they set, or an item of a list they hold.
-func Gives(settings map[string]any, c Change) bool {
-	for k, v := range Leaves(settings) {
-		if c.Item {
-			if list, _ := v.([]any); k == c.Leaf && hasItem(list, c.Value) {
-				return true
-			}
-			continue
-		}
-		if k == c.Leaf || strings.HasPrefix(k, c.Leaf+Sep) || strings.HasPrefix(c.Leaf, k+Sep) {
-			return true
-		}
-	}
-	return false
+// Drift is a setting the Brain sets that a file holds otherwise than both
+// the Brain and what nerve last wrote, or with Item one of the Brain's list
+// items nerve wrote, gone from the file. The next sync overwrites it.
+type Drift struct {
+	Leaf  string // the key as a leaf path
+	Brain string // the Brain's value as JSON; with Item, the item
+	File  string // the file's value as JSON, "unset" when absent; with Item, "unset"
+	Item  bool
 }
 
 // Reconciliation is what a settings file becomes.
 type Reconciliation struct {
 	Result   map[string]any // what the file holds
 	Next     map[string]any // what nerve wrote of it: what the Brain wants
-	Drift    []Change       // from what the Brain wants to what the file has, where it differs from what nerve last wrote too; overwritten
+	Drift    []Drift        // what the sync overwrites that nerve did not write
 	Personal map[string]any // the file's settings and list items that neither the Brain nor nerve set, kept as they are
 	Changes  []Change       // from what the file has to Result
 	Write    bool           // whether the file must be written
@@ -468,7 +471,7 @@ func Reconcile(current, last, want map[string]any) Reconciliation {
 		case inG:
 			result[k] = goal[k]
 			if !Same(have, goal, k) && !Same(have, prev, k) {
-				rc.Drift = append(rc.Drift, Change{Key: Dotted(k), Before: Show(goal, k), After: Show(have, k), Leaf: k})
+				rc.Drift = append(rc.Drift, Drift{Leaf: k, Brain: Show(goal, k), File: Show(have, k)})
 			}
 		case inH && !Same(have, prev, k):
 			result[k], personal[k] = have[k], have[k]
@@ -494,7 +497,7 @@ func Reconcile(current, last, want map[string]any) Reconciliation {
 // keys, into result and personal. The result keeps the file's order, and
 // adds the Brain's new items after. It returns the drift: each of the
 // Brain's items that nerve wrote, gone from the file.
-func reconcileList(k string, have, prev, goal map[string]any, result, personal map[string]any) []Change {
+func reconcileList(k string, have, prev, goal map[string]any, result, personal map[string]any) []Drift {
 	h, _ := have[k].([]any)
 	p, _ := prev[k].([]any)
 	g, _ := goal[k].([]any)
@@ -502,14 +505,14 @@ func reconcileList(k string, have, prev, goal map[string]any, result, personal m
 	_, hasP := prev[k]
 	_, hasG := goal[k]
 	kept, mine := []any{}, []any{}
-	var drift []Change
+	var drift []Drift
 	for _, x := range distinct(slices.Concat(h, g)) {
 		inH, inP, inG := hasItem(h, x), hasItem(p, x), hasItem(g, x)
 		switch {
 		case inG:
 			kept = append(kept, x)
 			if !inH && inP {
-				drift = append(drift, Change{Key: Dotted(k), Item: true, Before: ShowValue(x), After: "unset", Leaf: k, Value: x})
+				drift = append(drift, Drift{Leaf: k, Brain: ShowValue(x), File: "unset", Item: true})
 			}
 		case !inP: // only the file has it
 			kept, mine = append(kept, x), append(mine, x)
@@ -583,21 +586,6 @@ func Strip(current, last map[string]any) (map[string]any, bool) {
 		}
 	}
 	return Unflatten(have), taken
-}
-
-// OverridesOfCommon lists a project's settings keys that only repeat common.
-func OverridesOfCommon(p *Project, common map[string]any) []string {
-	base, l := Leaves(common), Leaves(p.Settings)
-	var same []string
-	for _, k := range SortedKeys(l) {
-		if obj, isObj := l[k].(map[string]any); isObj && len(obj) == 0 {
-			continue // an empty object holds no setting
-		}
-		if v, ok := base[k]; ok && reflect.DeepEqual(v, l[k]) {
-			same = append(same, Dotted(k))
-		}
-	}
-	return same
 }
 
 // ParseValue reads a value as JSON, numbers as Numbers makes them, else

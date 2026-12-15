@@ -103,3 +103,15 @@ func TestHookReportSaysWhatTheBrainHasNotPushed(t *testing.T) {
 		t.Errorf("doc is %v", doc)
 	}
 }
+
+func TestHookReportSaysWhatWaitsInTheUsersFileAndNothingWhenItIsInStep(t *testing.T) {
+	waits := app.Event{Kind: app.EvUser, Path: "/home/u/.claude/settings.json", Detail: "1 change waits", Fix: "nerve sync"}
+	inStep := app.Event{Kind: app.EvUser, Path: "/home/u/.claude/settings.json", Detail: "in step with the Brain"}
+
+	if doc := hookDoc(t, []app.Event{waits}, nil); doc["systemMessage"] != "nerve: user     /home/u/.claude/settings.json: 1 change waits: nerve sync" {
+		t.Errorf("doc is %v", doc)
+	}
+	if doc := hookDoc(t, []app.Event{inStep}, nil); len(doc) != 0 {
+		t.Errorf("doc is %v, want nothing said of a file in step", doc)
+	}
+}

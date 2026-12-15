@@ -48,13 +48,18 @@ func (t Tree) RepoName() string {
 // TreeState is what a sync last did to one working tree, so nerve removes
 // only what it made and can tell edits made outside the Brain.
 type TreeState struct {
-	Path     string
-	Repo     string // the git folder whose info/exclude the tree shares
-	Project  string
-	Links    map[string]Link // link, relative to the tree -> what it carries and points to
-	Settings map[string]any  // settings.local.json as nerve last meant it
-	Personal []string        // its personal settings already reported, as PersonalKeys names them
-	Commit   string          // the Brain commit last synced
+	Path      string
+	Repo      string // the git folder whose info/exclude the tree shares
+	Project   string
+	Links     map[string]Link // link, relative to the tree -> what it carries and points to
+	FileState                 // of its settings.local.json
+	Commit    string          // the Brain commit last synced
+}
+
+// FileState is what nerve last did to a settings file.
+type FileState struct {
+	Settings map[string]any // the file as nerve last meant it
+	Personal []string       // its personal settings already reported, as PersonalKeys names them
 }
 
 // TreeFolders are the folders nerve may make in a working tree, relative to

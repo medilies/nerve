@@ -8,11 +8,13 @@ import (
 	"github.com/medilies/nerve/internal/brain/domain"
 )
 
-// ProjectRef names the project a use case acts on: the one given, else the one
-// whose checkout holds the working directory.
+// ProjectRef names where a use case acts: the project given, else the one
+// whose checkout holds the working directory; for a setting command, User
+// names the user settings instead.
 type ProjectRef struct {
 	Dir     string
 	Project string
+	User    bool
 }
 
 // loaded is this machine and the Brain's manifest, read once per use case.

@@ -31,6 +31,14 @@ func text(v any) string {
 	return string(b)
 }
 
+func driftKeys(drift []domain.Drift) []string {
+	var k []string
+	for _, d := range drift {
+		k = append(k, domain.Dotted(d.Leaf))
+	}
+	return k
+}
+
 func keys(changes []domain.Change) []string {
 	var k []string
 	for _, c := range changes {
@@ -52,11 +60,11 @@ func TestReconcileOverwritesDriftAndSaysWhich(t *testing.T) {
 	if got := text(rc.Next); got != text(want) {
 		t.Errorf("next is %s, want what the Brain wants", got)
 	}
-	if got := keys(rc.Drift); !reflect.DeepEqual(got, []string{"model", "permissions.allow"}) {
+	if got := driftKeys(rc.Drift); !reflect.DeepEqual(got, []string{"model", "permissions.allow"}) {
 		t.Errorf("drift is %v", got)
 	}
-	if d := rc.Drift[0]; d.Before != `"opus"` || d.After != `"sonnet"` {
-		t.Errorf("model drifts from %s to %s, want from the Brain's to the file's", d.Before, d.After)
+	if d := rc.Drift[0]; d.Brain != `"opus"` || d.File != `"sonnet"` {
+		t.Errorf("model drifts from %s to %s, want from the Brain's to the file's", d.Brain, d.File)
 	}
 	if got := keys(rc.Changes); !reflect.DeepEqual(got, []string{"effortLevel", "model", "permissions.allow"}) || !rc.Write {
 		t.Errorf("changes are %v (write %v)", got, rc.Write)
@@ -344,7 +352,7 @@ func emptyLeaf(o map[string]any, k string) bool {
 func TestReconcileTakesAValueAndAnObjectAtOneKeyAsAWhole(t *testing.T) {
 	rc := domain.Reconcile(obj(t, `{"a": 1}`), nil, obj(t, `{"a": {"b": 2}}`))
 
-	if text(rc.Result) != `{"a":{"b":2}}` || len(rc.Drift) != 1 || rc.Drift[0] != (domain.Change{Key: "a", Before: `{"b":2}`, After: "1", Leaf: "a"}) {
+	if text(rc.Result) != `{"a":{"b":2}}` || len(rc.Drift) != 1 || rc.Drift[0] != (domain.Drift{Leaf: "a", Brain: `{"b":2}`, File: "1"}) {
 		t.Errorf("result %s, drift %+v, want the Brain's object over the file's value, as drift of a", text(rc.Result), rc.Drift)
 	}
 	written := obj(t, `{"a": {"b": 2}}`)
@@ -364,10 +372,10 @@ func TestMergeLaysObjectsJoinsArraysAndLetsLaterValuesWin(t *testing.T) {
 	}
 }
 
-func TestWantLaysCommonProjectAndNerve(t *testing.T) {
+func TestWantLaysTheProjectThenNerveAndLeavesUserSettingsOut(t *testing.T) {
 	m := domain.Manifest{
-		Common: obj(t, `{"model": "opus", "permissions": {"deny": ["NotebookEdit"]}}`),
-		Hooks:  map[string]domain.Hook{"fmt": {Event: "PostToolUse", Matcher: "Edit", Command: "{{brain}}/hooks/fmt.sh"}},
+		UserSettings: obj(t, `{"effortLevel": "high", "permissions": {"deny": ["NotebookEdit"]}}`),
+		Hooks:        map[string]domain.Hook{"fmt": {Event: "PostToolUse", Matcher: "Edit", Command: "{{brain}}/hooks/fmt.sh"}},
 	}
 	p := &domain.Project{
 		Settings: obj(t, `{"model": "sonnet", "permissions": {"deny": ["Cron"]}}`),
@@ -380,9 +388,20 @@ func TestWantLaysCommonProjectAndNerve(t *testing.T) {
 	want := `{"enabledPlugins":{"gopls@claude-plugins-official":true},` +
 		`"hooks":{"PostToolUse":[{"hooks":[{"command":"/b/hooks/fmt.sh","type":"command"}],"matcher":"Edit"}],` +
 		`"SessionStart":[{"hooks":[{"command":"nerve status --hook","type":"command"}]}]},` +
-		`"model":"sonnet","permissions":{"deny":["NotebookEdit","Cron"]}}`
+		`"model":"sonnet","permissions":{"deny":["Cron"]}}`
 	if text(got) != want {
 		t.Errorf("want is\n%s\nnot\n%s", text(got), want)
+	}
+}
+
+func TestUserWantIsTheBrainsUserSettingsWithTheBrainFilledIn(t *testing.T) {
+	m := domain.Manifest{UserSettings: obj(t, `{"model": "opus", "statusLine": {"command": "{{brain}}/line.sh"}}`)}
+
+	if got := text(domain.UserWant(m, "/b")); got != `{"model":"opus","statusLine":{"command":"/b/line.sh"}}` {
+		t.Errorf("user want is %s", got)
+	}
+	if got := domain.UserWant(domain.Manifest{}, "/b"); got != nil {
+		t.Errorf("a Brain without user settings wants %v, want nothing", got)
 	}
 }
 
@@ -457,13 +476,6 @@ func TestLeafPathsKeepDottedKeysWhole(t *testing.T) {
 	}
 	if got := domain.Unflatten(l); text(got) != `{"enabledPlugins":{"x.y@z":true}}` {
 		t.Errorf("unflattened %s", text(got))
-	}
-}
-
-func TestOverridesOfCommonFindsRepeatedValues(t *testing.T) {
-	p := &domain.Project{Settings: obj(t, `{"model": "opus", "effortLevel": "low"}`)}
-	if got := domain.OverridesOfCommon(p, obj(t, `{"model": "opus", "effortLevel": "high"}`)); !reflect.DeepEqual(got, []string{"model"}) {
-		t.Errorf("overrides are %v", got)
 	}
 }
 
@@ -549,7 +561,7 @@ func TestReconcileTakesAListItemByItem(t *testing.T) {
 	if got := text(rc.Result); got != `{"permissions":{"allow":["Read","Bash(make)","Edit"],"deny":["Cron"]}}` {
 		t.Errorf("result is %s, want the approval kept, Edit added, Cron back and Old revoked", got)
 	}
-	wantDrift := []domain.Change{{Key: "permissions.deny", Item: true, Before: `"Cron"`, After: "unset", Leaf: domain.LeafKey([]string{"permissions", "deny"}), Value: "Cron"}}
+	wantDrift := []domain.Drift{{Item: true, Brain: `"Cron"`, File: "unset", Leaf: domain.LeafKey([]string{"permissions", "deny"})}}
 	if !reflect.DeepEqual(rc.Drift, wantDrift) {
 		t.Errorf("drift is %+v", rc.Drift)
 	}
@@ -616,14 +628,6 @@ func TestHasNullFindsNullAnywhere(t *testing.T) {
 	}
 	if domain.HasNull(map[string]any{"a": []any{1.0, "x"}}) {
 		t.Errorf("found a null in a value without one")
-	}
-}
-
-func TestOverridesOfCommonLeaveAnEmptyObjectOut(t *testing.T) {
-	p := &domain.Project{Settings: obj(t, `{"permissions": {}}`)}
-
-	if got := domain.OverridesOfCommon(p, obj(t, `{"permissions": {}}`)); len(got) > 0 {
-		t.Errorf("overrides are %v, want none: an empty object holds no setting", got)
 	}
 }
 

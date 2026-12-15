@@ -23,13 +23,13 @@ var (
 )
 
 // Manifest is a Brain's brain.json: the settings it allows, the
-// third-party sources it pins, the hooks it defines, the settings common to
-// its projects, and the projects themselves.
+// third-party sources it pins, the hooks it defines, its user settings, and
+// the projects themselves.
 type Manifest struct {
 	AllowedSettings []string // settings keys, as users write them, the Brain may hold beyond nerve's own
 	Sources         []Source
 	Hooks           map[string]Hook
-	Common          map[string]any // settings every listed project gets
+	UserSettings    map[string]any // the user's own settings file gets them on each machine
 	Projects        map[string]*Project
 }
 
@@ -276,7 +276,7 @@ func (m Manifest) Validate() error {
 			return fmt.Errorf("%s: hook %s needs an event and a command", ManifestFile, name)
 		}
 	}
-	if at := nullAt("common.settings.", m.Common); at != "" {
+	if at := nullAt("user.settings.", m.UserSettings); at != "" {
 		return fmt.Errorf("%s: %s: settings cannot hold null: nerve setting rm removes a setting", ManifestFile, at)
 	}
 	for _, name := range SortedKeys(m.Projects) {
@@ -422,7 +422,11 @@ func (m Manifest) Refusals() []Problem {
 			if why == "" {
 				continue
 			}
-			if WrittenByNerve(k) {
+			switch {
+			case WrittenByNerve(k) && flag == "--user":
+				add(where+Dotted(k), why+": "+OnlyInProjects+": take it out with nerve setting rm --user "+ShellWord(Dotted(k)))
+				continue
+			case WrittenByNerve(k):
 				add(where+Dotted(k), why+": "+ShareNerves)
 				continue
 			}
@@ -432,7 +436,7 @@ func (m Manifest) Refusals() []Problem {
 			add(where+f.Key, f.Detail)
 		}
 	}
-	settings("common.settings.", "--common", m.Common)
+	settings("user.settings.", "--user", m.UserSettings)
 	for _, name := range SortedKeys(m.Projects) {
 		settings("projects."+name+".settings.", "--project "+name, m.Projects[name].Settings)
 	}
@@ -442,6 +446,10 @@ func (m Manifest) Refusals() []Problem {
 // ShareNerves says how to share a setting nerve writes from a Brain's
 // plugins and hooks.
 const ShareNerves = "share a plugin with nerve plugin add, a hook in hooks"
+
+// OnlyInProjects says why the user settings cannot hold a setting nerve
+// writes from a Brain's plugins and hooks.
+const OnlyInProjects = "nerve writes it only in a project, from the plugins and hooks it lists"
 
 // WrittenByNerve says whether a leaf key is one nerve writes from a Brain's
 // hooks and plugins, which no allowedSettings can let the Brain set.

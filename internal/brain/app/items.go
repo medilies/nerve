@@ -89,8 +89,8 @@ func (a App) onRemote(kind, name string) error {
 // working directory when the change reaches it. A name no project it acts
 // on lists, it refuses, and removes none.
 func (a App) RemoveItem(ref ProjectRef, kind string, names []string, all bool, r Reporter) error {
-	if err := onePlace(ref.Project, false, all); err != nil {
-		return err
+	if all && ref.Project != "" {
+		return errors.New("--project and --all each say where to act: pass one")
 	}
 	here, err := a.reachedHere(ref, all)
 	if err != nil {

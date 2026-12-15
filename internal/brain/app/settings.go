@@ -8,21 +8,6 @@ import (
 	"github.com/medilies/nerve/internal/brain/domain"
 )
 
-// onePlace refuses a use case told to act in two places at once: a named
-// project, common, or common and every project.
-func onePlace(project string, common, all bool) error {
-	n := 0
-	for _, set := range []bool{project != "", common, all} {
-		if set {
-			n++
-		}
-	}
-	if n > 1 {
-		return errors.New("--project, --common and --all each say where to act: pass one")
-	}
-	return nil
-}
-
 // settingKey reads a key the way a user writes it.
 func settingKey(key string) ([]string, error) {
 	path, err := domain.ParseKey(key)
@@ -32,10 +17,10 @@ func settingKey(key string) ([]string, error) {
 	return path, nil
 }
 
-// SetSetting sets a value in the target project's entry, or with common in
-// common. It refuses a setting the Brain does not allow.
-func (a App) SetSetting(ref ProjectRef, key string, v any, common bool, r Reporter) error {
-	return a.changeSetting(ref, key, v, common, false, r, func(obj map[string]any, path []string) (map[string]any, error) {
+// SetSetting sets a value in the target project's entry, or in the user
+// settings. It refuses a setting the Brain does not allow.
+func (a App) SetSetting(ref ProjectRef, key string, v any, r Reporter) error {
+	return a.changeSetting(ref, key, v, "set", r, func(obj map[string]any, path []string) (map[string]any, error) {
 		obj, err := domain.SetPath(obj, path, v)
 		if err != nil {
 			return nil, fmt.Errorf("%s %w", key, err)
@@ -45,9 +30,9 @@ func (a App) SetSetting(ref ProjectRef, key string, v any, common bool, r Report
 }
 
 // AddSetting adds one item to the list at key in the target project's entry,
-// or with common in common. It refuses a setting the Brain does not allow.
-func (a App) AddSetting(ref ProjectRef, key string, item any, common bool, r Reporter) error {
-	return a.changeSetting(ref, key, item, common, true, r, func(obj map[string]any, path []string) (map[string]any, error) {
+// or in the user settings. It refuses a setting the Brain does not allow.
+func (a App) AddSetting(ref ProjectRef, key string, item any, r Reporter) error {
+	return a.changeSetting(ref, key, item, "add an item to", r, func(obj map[string]any, path []string) (map[string]any, error) {
 		obj, added, err := domain.AddPath(obj, path, item)
 		switch {
 		case err != nil:
@@ -62,25 +47,10 @@ func (a App) AddSetting(ref ProjectRef, key string, item any, common bool, r Rep
 // errAlready is a list that holds the item already: nothing to save.
 var errAlready = errors.New("already there")
 
-// changeSetting changes the settings of a project or common,
-// as change does to one of them, and reports it, then syncs the listed
-// checkout around the working directory when the change reaches it; item
-// says change adds to a list.
-func (a App) changeSetting(ref ProjectRef, key string, v any, common, item bool, r Reporter, change func(map[string]any, []string) (map[string]any, error)) error {
-	if err := onePlace(ref.Project, common, false); err != nil {
-		return err
-	}
-	here, err := a.reachedHere(ref, common)
-	if err != nil {
-		return err
-	}
-	if err := a.changeOneSetting(ref, key, v, common, item, r, change); err != nil {
-		return err
-	}
-	return a.syncHere(here, r)
-}
-
-func (a App) changeOneSetting(ref ProjectRef, key string, v any, common, item bool, r Reporter, change func(map[string]any, []string) (map[string]any, error)) error {
+// changeSetting changes the settings of a project or the user settings, as
+// change does, and reports it, then syncs the file the change reaches; verb
+// names the change in the commit message.
+func (a App) changeSetting(ref ProjectRef, key string, v any, verb string, r Reporter, change func(map[string]any, []string) (map[string]any, error)) error {
 	path, err := settingKey(key)
 	if err != nil {
 		return err
@@ -88,23 +58,9 @@ func (a App) changeOneSetting(ref ProjectRef, key string, v any, common, item bo
 	if domain.HasNull(v) {
 		return fmt.Errorf("%s cannot hold null: to remove a setting, use setting rm", key)
 	}
-	changeAny := change
-	change = func(obj map[string]any, path []string) (map[string]any, error) {
-		was := domain.Misfits(obj)
-		obj, err := changeAny(obj, path)
-		if err != nil {
-			return nil, err
-		}
-		for _, f := range domain.Misfits(obj) {
-			switch {
-			case slices.Contains(was, f): // a value that did not fit before stays for nerve check to report
-			case f.Detail == domain.ListOfText:
-				return nil, fmt.Errorf("%s %s: nerve setting add adds one item", f.Key, f.Detail)
-			default:
-				return nil, fmt.Errorf("%s %s", f.Key, f.Detail)
-			}
-		}
-		return obj, nil
+	here, err := a.settingPrecheck(ref)
+	if err != nil {
+		return err
 	}
 	l, err := a.fresh(r)
 	if err != nil {
@@ -112,46 +68,119 @@ func (a App) changeOneSetting(ref ProjectRef, key string, v any, common, item bo
 	}
 	k := domain.LeafKey(path)
 	shown := domain.Dotted(k)
-	message := func(where string) string {
-		if item {
-			return fmt.Sprintf("add an item to %s in %s", shown, where)
-		}
-		return fmt.Sprintf("set %s in %s", shown, where)
+	if why := l.m.SettingRefusal(k, v); why != "" {
+		return refusal(k, why, ref.User)
 	}
-	switch why := l.m.SettingRefusal(k, v); {
-	case why == "":
-	case domain.WrittenByNerve(k):
-		return fmt.Errorf("%s is %s: %s", shown, why, domain.ShareNerves)
-	default:
-		return fmt.Errorf("%s is %s: run nerve allow add %s, or write it in %s yourself, where nerve keeps it as a personal setting", shown, why, domain.ShellWord(shown), domain.LocalSettings)
-	}
-	where, settings := "common", &l.m.Common
-	if !common {
-		project, p, err := a.project(l, ref)
-		if err != nil {
-			return err
-		}
-		where, settings = "project "+project, &p.Settings
+	project, settings, err := a.settingsOf(&l, ref)
+	if err != nil {
+		return err
 	}
 	before := *settings
 	after, err := change(copySettings(before), path)
+	if err == nil {
+		err = misfit(before, after)
+	}
 	if err == nil && showAt(before, path) == showAt(after, path) {
 		err = errAlready
 	}
-	file := domain.ManifestFile + " (" + where + ")"
+	file := domain.ManifestFile + " (" + place(project) + ")"
 	if errors.Is(err, errAlready) {
 		r.Add(Event{Kind: EvOK, Detail: fmt.Sprintf("%s already holds %s in %s", shown, domain.ShowValue(v), file)})
-		return nil
+		return a.syncSetting(ref, here, l.m, r)
 	}
 	if err != nil {
 		return err
 	}
 	*settings = after
-	if err := a.pushManifest(l.m, message(where), r); err != nil {
+	if err := a.pushManifest(l.m, fmt.Sprintf("%s %s in %s", verb, shown, place(project)), r); err != nil {
 		return err
 	}
 	r.Add(Event{Kind: EvSetting, Path: file, Key: shown, Local: showAt(before, path), Brain: showAt(after, path)})
+	return a.syncSetting(ref, here, l.m, r)
+}
+
+// refusal says why the Brain cannot hold the setting at leaf key k, and
+// what to do instead; user says it was meant for the user settings.
+func refusal(k, why string, user bool) error {
+	shown := domain.Dotted(k)
+	switch {
+	case domain.WrittenByNerve(k) && user:
+		return fmt.Errorf("%s is %s: %s; write it in %s yourself, where nerve keeps it as a personal setting", shown, why, domain.OnlyInProjects, domain.UserSettingsFile)
+	case domain.WrittenByNerve(k):
+		return fmt.Errorf("%s is %s: %s", shown, why, domain.ShareNerves)
+	}
+	file := domain.LocalSettings
+	if user {
+		file = domain.UserSettingsFile
+	}
+	return fmt.Errorf("%s is %s: run nerve allow add %s, or write it in %s yourself, where nerve keeps it as a personal setting", shown, why, domain.ShellWord(shown), file)
+}
+
+// misfit says which value after holds that Claude Code would refuse, and
+// before did not: one that did not fit before stays for nerve check to
+// report.
+func misfit(before, after map[string]any) error {
+	was := domain.Misfits(before)
+	for _, f := range domain.Misfits(after) {
+		switch {
+		case slices.Contains(was, f):
+		case f.Detail == domain.ListOfText:
+			return fmt.Errorf("%s %s: nerve setting add adds one item", f.Key, f.Detail)
+		default:
+			return fmt.Errorf("%s %s", f.Key, f.Detail)
+		}
+	}
 	return nil
+}
+
+// settingPrecheck refuses a setting command told to act in two places, or
+// whose sync would refuse the file it reaches, before anything changes. It
+// returns the listed checkout around the working directory that a change
+// to a project reaches, if any.
+func (a App) settingPrecheck(ref ProjectRef) (string, error) {
+	if !ref.User {
+		return a.reachedHere(ref, false)
+	}
+	if ref.Project != "" {
+		return "", errors.New("--project and --user each say where to act: pass one")
+	}
+	path, err := a.userFile()
+	if err != nil {
+		return "", err
+	}
+	_, err = a.Trees.ReadSettings(path)
+	return "", err
+}
+
+// syncSetting syncs the file a setting command changed, once it has
+// pushed: the user's file, or the checkout here it reached.
+func (a App) syncSetting(ref ProjectRef, here string, m domain.Manifest, r Reporter) error {
+	if ref.User {
+		return a.syncUser(m, r)
+	}
+	return a.syncHere(here, r)
+}
+
+// settingsOf returns the project a setting command acts on, "" for the user
+// settings, and the settings there.
+func (a App) settingsOf(l *loaded, ref ProjectRef) (string, *map[string]any, error) {
+	if ref.User {
+		return "", &l.m.UserSettings, nil
+	}
+	name, p, err := a.project(*l, ref)
+	if err != nil {
+		return "", nil, err
+	}
+	return name, &p.Settings, nil
+}
+
+// place names the settings of project as messages say it: "" is the user
+// settings.
+func place(project string) string {
+	if project == "" {
+		return "user settings"
+	}
+	return "project " + project
 }
 
 // showAt shows the value at a path of keys in settings, an object included,
@@ -179,22 +208,9 @@ func copySettings(s map[string]any) map[string]any {
 }
 
 // RemoveSetting removes a key, or with key=value one item of a list, from
-// the target project, from common, or from common and every project.
-func (a App) RemoveSetting(ref ProjectRef, arg string, common, all bool, r Reporter) error {
-	if err := onePlace(ref.Project, common, all); err != nil {
-		return err
-	}
-	here, err := a.reachedHere(ref, common || all)
-	if err != nil {
-		return err
-	}
-	if err := a.removeSetting(ref, arg, common, all, r); err != nil {
-		return err
-	}
-	return a.syncHere(here, r)
-}
-
-func (a App) removeSetting(ref ProjectRef, arg string, common, all bool, r Reporter) error {
+// the target project or the user settings, then syncs the file the change
+// reaches.
+func (a App) RemoveSetting(ref ProjectRef, arg string, r Reporter) error {
 	key, raw, hasValue := domain.CutItem(arg)
 	path, err := settingKey(key)
 	if err != nil {
@@ -206,64 +222,33 @@ func (a App) removeSetting(ref ProjectRef, arg string, common, all bool, r Repor
 		item = domain.ParseValue(raw)
 		shown += "=" + raw
 	}
+	here, err := a.settingPrecheck(ref)
+	if err != nil {
+		return err
+	}
 	l, err := a.fresh(r)
 	if err != nil {
 		return err
 	}
-	type layer struct {
-		project  string // "" for common
-		settings *map[string]any
-	}
-	var layers []layer
-	if all || common {
-		layers = append(layers, layer{"", &l.m.Common})
-	}
-	if all {
-		for _, name := range domain.SortedKeys(l.m.Projects) {
-			layers = append(layers, layer{name, &l.m.Projects[name].Settings})
-		}
-	} else if !common {
-		name, p, err := a.project(l, ref)
-		if err != nil {
-			return err
-		}
-		layers = append(layers, layer{name, &p.Settings})
-	}
-	var dropped []Event
-	for _, ly := range layers {
-		if *ly.settings == nil || !domain.RemovePath(*ly.settings, path, item, hasValue) {
-			continue
-		}
-		if len(*ly.settings) == 0 {
-			*ly.settings = nil
-		}
-		dropped = append(dropped, Event{Kind: EvDropped, Project: ly.project, Item: "setting " + shown})
-	}
-	if len(dropped) == 0 {
-		where := "common"
-		switch {
-		case all:
-			where = "project nor common"
-		case !common:
-			where = "project " + layers[0].project
-			if c := copySettings(l.m.Common); c != nil && domain.RemovePath(c, path, item, hasValue) {
-				return fmt.Errorf("project %s does not hold %s, common does: take it out of every project with nerve setting rm --common %s", layers[0].project, shown, domain.ShellWord(arg))
-			}
-		}
-		return fmt.Errorf("no %s holds %s", where, shown)
-	}
-	where := "common"
-	switch {
-	case all:
-		where = "common and every project"
-	case !common:
-		where = "project " + layers[0].project
-	}
-	if err := a.pushManifest(l.m, fmt.Sprintf("remove %s from %s", shown, where), r); err != nil {
+	project, settings, err := a.settingsOf(&l, ref)
+	if err != nil {
 		return err
 	}
-	for _, e := range dropped {
-		r.Add(e)
+	if *settings == nil || !domain.RemovePath(*settings, path, item, hasValue) {
+		if u := copySettings(l.m.UserSettings); !ref.User && u != nil && domain.RemovePath(u, path, item, hasValue) {
+			return fmt.Errorf("%s does not hold %s, the user settings do: take it out with nerve setting rm --user %s", place(project), shown, domain.ShellWord(arg))
+		}
+		if ref.User {
+			return fmt.Errorf("the user settings do not hold %s", shown)
+		}
+		return fmt.Errorf("no %s holds %s", place(project), shown)
 	}
-	return nil
+	if len(*settings) == 0 {
+		*settings = nil
+	}
+	if err := a.pushManifest(l.m, fmt.Sprintf("remove %s from %s", shown, place(project)), r); err != nil {
+		return err
+	}
+	r.Add(Event{Kind: EvDropped, Project: project, Item: "setting " + shown})
+	return a.syncSetting(ref, here, l.m, r)
 }

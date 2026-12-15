@@ -169,19 +169,10 @@ func TestCheckRefusesItemsTheBrainCannotGive(t *testing.T) {
 	}
 }
 
-func TestCheckRefusesAProjectSettingThatEqualsCommon(t *testing.T) {
-	e := newEnv(t)
-	e.brain.m.Common = map[string]any{"model": "opus"}
-	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
-	if out := check(t, e); !strings.Contains(out, "projects.app.settings.model: equals common: drop it from the project") {
-		t.Errorf("check says:\n%s", out)
-	}
-}
-
 func TestCheckRefusesASettingNoListAllows(t *testing.T) {
 	e := newEnv(t)
-	e.brain.m.Common = map[string]any{"apiKeyHelper": "x"}
-	if out := check(t, e); !strings.Contains(out, "common.settings.apiKeyHelper: not an allowed setting") {
+	e.brain.m.UserSettings = map[string]any{"apiKeyHelper": "x"}
+	if out := check(t, e); !strings.Contains(out, "user.settings.apiKeyHelper: not an allowed setting") {
 		t.Errorf("check says:\n%s", out)
 	}
 	if err := e.app.Check(&recorder{}); err == nil || err.Error() != "1 problem" {

@@ -61,8 +61,7 @@ func TestSyncLinksTheProjectsSkillsAgentsAndNerve(t *testing.T) {
 func TestSyncWritesTheProjectsSettings(t *testing.T) {
 	e := newEnv(t)
 	p := e.listed("app", "/w/app")
-	e.brain.m.Common = map[string]any{"permissions": map[string]any{"deny": []any{"NotebookEdit"}}}
-	p.Settings = map[string]any{"model": "opus"}
+	p.Settings = map[string]any{"model": "opus", "permissions": map[string]any{"deny": []any{"NotebookEdit"}}}
 
 	r := e.must(e.sync("/w/app", app.SyncOptions{}))
 
@@ -849,15 +848,15 @@ func TestACleanThatCannotReadTheSettingsKeepsTheState(t *testing.T) {
 
 func TestPushPassesTheMessageOnceTheBrainHoldsNothingCheckReports(t *testing.T) {
 	e := newEnv(t)
-	e.brain.m.Common = map[string]any{"apiKeyHelper": "x"}
+	e.brain.m.UserSettings = map[string]any{"apiKeyHelper": "x"}
 	r := &recorder{}
 
 	if err := e.app.Push("add go-stack", false, r); err == nil || len(e.brain.pushed) > 0 {
 		t.Errorf("pushed a Brain sync refuses: %v", err)
 	}
-	contains(t, r, "problem  brain.json: common.settings.apiKeyHelper: not an allowed setting")
+	contains(t, r, "problem  brain.json: user.settings.apiKeyHelper: not an allowed setting")
 
-	e.brain.m.Common = nil
+	e.brain.m.UserSettings = nil
 	e.brain.m.Projects["app"] = &domain.Project{Skills: []string{"gone"}} // its folder deleted
 	if err := e.app.Push("drop gone", false, &recorder{}); err == nil || len(e.brain.pushed) > 0 {
 		t.Errorf("pushed a Brain whose project lists a skill it lacks: %v", err)

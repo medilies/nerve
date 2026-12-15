@@ -38,7 +38,7 @@ stdout '^note     brain.json: allowedSettings lists effortLevel, which nerve all
 
 cp $HOME/other.json $HOME/brain/brain.json
 ! exec nerve check
-stdout '^problem  brain.json: common.settings.sandbox.enabled: not an allowed setting: run nerve allow add sandbox.enabled, or '
+stdout '^problem  brain.json: user.settings.sandbox.enabled: not an allowed setting: run nerve allow add sandbox.enabled, or '
 ! stdout DB_PASSWORD
 
 cp $HOME/never.json $HOME/brain/brain.json
@@ -53,7 +53,7 @@ stderr 'allowedSettings: "hooks.Stop" is written by nerve from hooks and plugins
 -- other.json --
 {
   "allowedSettings": ["mcpServers"],
-  "common": {
+  "user": {
     "settings": {
       "mcpServers": {"db": {"env": {"DB_PASSWORD": "x"}}},
       "sandbox": {"enabled": true}

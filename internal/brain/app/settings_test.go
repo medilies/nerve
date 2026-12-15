@@ -7,34 +7,38 @@ import (
 	"github.com/medilies/nerve/internal/brain/app"
 )
 
-func TestSetSettingInTheProjectOrCommon(t *testing.T) {
+func TestSetSettingInTheProjectOrTheUserSettings(t *testing.T) {
 	e := newEnv(t)
 	e.listed("app", "/w/app")
 	r := &recorder{}
 
-	e.must(r, e.app.SetSetting(target("/w/app"), "permissions.deny", []any{"Cron"}, false, r))
-	e.must(r, e.app.SetSetting(target("/w/app"), "model", "opus", true, r))
+	e.must(r, e.app.SetSetting(target("/w/app"), "permissions.deny", []any{"Cron"}, r))
+	e.must(r, e.app.SetSetting(userAt("/w/app"), "model", "opus", r))
 
 	if got := jsonText(e.project("app").Settings); got != `{"permissions":{"deny":["Cron"]}}` {
 		t.Errorf("project settings are %s", got)
 	}
-	if got := jsonText(e.brain.m.Common); got != `{"model":"opus"}` {
-		t.Errorf("common is %s", got)
+	if got := jsonText(e.brain.m.UserSettings); got != `{"model":"opus"}` {
+		t.Errorf("user settings are %s", got)
 	}
-	contains(t, r, `set      brain.json (project app): permissions.deny = ["Cron"]`, `set      brain.json (common): model = "opus"`)
+	contains(t, r, `set      brain.json (project app): permissions.deny = ["Cron"]`, `set      brain.json (user settings): model = "opus"`)
 }
 
 func TestSetSettingRefusesASettingNoListAllows(t *testing.T) {
-	for _, common := range []bool{false, true} {
+	for _, user := range []bool{false, true} {
 		e := newEnv(t)
 		e.listed("app", "/w/app")
 		r := &recorder{}
 
-		err := e.app.SetSetting(target("/w/app"), "statusLine.command", "~/bin/line", common, r)
+		err := e.app.SetSetting(app.ProjectRef{Dir: "/w/app", User: user}, "statusLine.command", "~/bin/line", r)
 
-		want := "statusLine.command is not an allowed setting: run nerve allow add statusLine.command, or write it in .claude/settings.local.json yourself, where nerve keeps it as a personal setting"
+		file := ".claude/settings.local.json"
+		if user {
+			file = "~/.claude/settings.json"
+		}
+		want := "statusLine.command is not an allowed setting: run nerve allow add statusLine.command, or write it in " + file + " yourself, where nerve keeps it as a personal setting"
 		if err == nil || err.Error() != want || e.brain.saves != 0 || len(r.events) > 0 {
-			t.Errorf("common %v: got %v, %d saves, events:\n%s", common, err, e.brain.saves, r)
+			t.Errorf("user %v: got %v, %d saves, events:\n%s", user, err, e.brain.saves, r)
 		}
 	}
 }
@@ -44,7 +48,7 @@ func TestSetSettingPutsAnAllowedSettingInTheBrain(t *testing.T) {
 	e.listed("app", "/w/app")
 	e.brain.m.AllowedSettings = []string{"statusLine"}
 
-	e.must(&recorder{}, e.app.SetSetting(target("/w/app"), "statusLine.command", "~/bin/line", false, &recorder{}))
+	e.must(&recorder{}, e.app.SetSetting(target("/w/app"), "statusLine.command", "~/bin/line", &recorder{}))
 
 	if got := jsonText(e.project("app").Settings); got != `{"statusLine":{"command":"~/bin/line"}}` {
 		t.Errorf("project settings are %s", got)
@@ -56,7 +60,7 @@ func TestSetSettingReportsTheObjectItSets(t *testing.T) {
 	e.listed("app", "/w/app")
 	r := &recorder{}
 
-	e.must(r, e.app.SetSetting(target("/w/app"), "permissions", map[string]any{"defaultMode": "plan"}, false, r))
+	e.must(r, e.app.SetSetting(target("/w/app"), "permissions", map[string]any{"defaultMode": "plan"}, r))
 
 	contains(t, r, `set      brain.json (project app): permissions = {"defaultMode":"plan"}`)
 }
@@ -74,7 +78,7 @@ func TestSetSettingRefusesWhatBrainTomlCannotHold(t *testing.T) {
 		{"foo", nil, "foo cannot hold null: to remove a setting, use setting rm"},
 		{"foo", []any{"a", nil}, "cannot hold null"},
 	} {
-		err := e.app.SetSetting(target("/w/app"), c.key, c.v, false, &recorder{})
+		err := e.app.SetSetting(target("/w/app"), c.key, c.v, &recorder{})
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s = %v: got %v, want %q", c.key, c.v, err, c.want)
 		}
@@ -90,12 +94,12 @@ func TestSetSettingTakesAQuotedKeyWithDots(t *testing.T) {
 	e.brain.m.AllowedSettings = []string{"extraKnownMarketplaces"}
 	r := &recorder{}
 
-	e.must(r, e.app.SetSetting(target("/w/app"), `extraKnownMarketplaces."acme.tools"`, true, false, r))
+	e.must(r, e.app.SetSetting(target("/w/app"), `extraKnownMarketplaces."acme.tools"`, true, r))
 
 	if got := jsonText(e.project("app").Settings); got != `{"extraKnownMarketplaces":{"acme.tools":true}}` {
 		t.Errorf("project settings are %s", got)
 	}
-	e.must(r, e.app.RemoveSetting(target("/w/app"), `extraKnownMarketplaces."acme.tools"`, false, false, r))
+	e.must(r, e.app.RemoveSetting(target("/w/app"), `extraKnownMarketplaces."acme.tools"`, r))
 	if e.project("app").Settings != nil {
 		t.Errorf("the quoted key was not removed: %s", jsonText(e.project("app").Settings))
 	}
@@ -106,10 +110,9 @@ func TestSettingCommandsRefuseTwoPlacesAtOnce(t *testing.T) {
 	e.listed("app", "/w/app")
 	acct := app.ProjectRef{Dir: "/w/app", Project: "app"}
 	for name, err := range map[string]error{
-		"set --common --project":   e.app.SetSetting(acct, "model", "opus", true, &recorder{}),
-		"add --common --project":   e.app.AddSetting(acct, "permissions.deny", "Cron", true, &recorder{}),
-		"rm --all --project":       e.app.RemoveSetting(acct, "model", false, true, &recorder{}),
-		"rm --all --common":        e.app.RemoveSetting(target("/w/app"), "model", true, true, &recorder{}),
+		"set --user --project":     e.app.SetSetting(app.ProjectRef{Dir: "/w/app", Project: "app", User: true}, "model", "opus", &recorder{}),
+		"add --user --project":     e.app.AddSetting(app.ProjectRef{Dir: "/w/app", Project: "app", User: true}, "permissions.deny", "Cron", &recorder{}),
+		"rm --user --project":      e.app.RemoveSetting(app.ProjectRef{Dir: "/w/app", Project: "app", User: true}, "model", &recorder{}),
 		"skill rm --all --project": e.app.RemoveItem(acct, "skill", []string{"x"}, true, &recorder{}),
 	} {
 		if err == nil || !strings.Contains(err.Error(), "each say where to act: pass one") {
@@ -126,47 +129,47 @@ func TestAddSettingAddsOneItemToAList(t *testing.T) {
 	e.listed("app", "/w/app").Settings = map[string]any{"permissions": map[string]any{"allow": []any{"Read"}}, "model": "opus"}
 	r := &recorder{}
 
-	e.must(r, e.app.AddSetting(target("/w/app"), "permissions.allow", "Bash(make)", false, r))
-	e.must(r, e.app.AddSetting(target("/w/app"), "permissions.allow", "Bash(make)", false, r))
-	e.must(r, e.app.AddSetting(target("/w/app"), "permissions.deny", "Cron", true, r))
+	e.must(r, e.app.AddSetting(target("/w/app"), "permissions.allow", "Bash(make)", r))
+	e.must(r, e.app.AddSetting(target("/w/app"), "permissions.allow", "Bash(make)", r))
+	e.must(r, e.app.AddSetting(userAt("/w/app"), "permissions.deny", "Cron", r))
 
 	if got := jsonText(e.project("app").Settings["permissions"]); got != `{"allow":["Read","Bash(make)"]}` {
 		t.Errorf("project permissions are %s", got)
 	}
-	if got := jsonText(e.brain.m.Common); got != `{"permissions":{"deny":["Cron"]}}` {
-		t.Errorf("common is %s", got)
+	if got := jsonText(e.brain.m.UserSettings); got != `{"permissions":{"deny":["Cron"]}}` {
+		t.Errorf("user settings are %s", got)
 	}
 	contains(t, r,
 		`set      brain.json (project app): permissions.allow = ["Read","Bash(make)"] (was ["Read"])`,
 		`permissions.allow already holds "Bash(make)" in brain.json (project app)`,
-		`set      brain.json (common): permissions.deny = ["Cron"]`)
-	if err := e.app.AddSetting(target("/w/app"), "model", "x", false, &recorder{}); err == nil || err.Error() != "model is not a list" {
+		`set      brain.json (user settings): permissions.deny = ["Cron"]`)
+	if err := e.app.AddSetting(target("/w/app"), "model", "x", &recorder{}); err == nil || err.Error() != "model is not a list" {
 		t.Errorf("got %v, want a value that is not a list refused", err)
 	}
 }
 
-func TestRemoveSettingEverywhereRevokesIt(t *testing.T) {
+func TestRemoveSettingTakesItOutOfTheProjectOrTheUserSettings(t *testing.T) {
 	e := newEnv(t)
-	e.brain.m.Common = map[string]any{"permissions": map[string]any{"deny": []any{"NotebookEdit", "Cron"}}}
+	e.brain.m.UserSettings = map[string]any{"permissions": map[string]any{"deny": []any{"NotebookEdit", "Cron"}}}
 	e.listed("app", "/w/app").Settings = map[string]any{"permissions": map[string]any{"deny": []any{"NotebookEdit"}}, "model": "opus"}
-	e.listed("other", "/w/other")
 	r := &recorder{}
 
-	e.must(r, e.app.RemoveSetting(target("/w"), "permissions.deny=NotebookEdit", false, true, r))
-	e.must(r, e.app.RemoveSetting(target("/w/app"), "model", false, false, r))
+	e.must(r, e.app.RemoveSetting(userAt("/w"), "permissions.deny=NotebookEdit", r))
+	e.must(r, e.app.RemoveSetting(target("/w/app"), "permissions.deny=NotebookEdit", r))
+	e.must(r, e.app.RemoveSetting(target("/w/app"), "model", r))
 
-	if got := jsonText(e.brain.m.Common); got != `{"permissions":{"deny":["Cron"]}}` {
-		t.Errorf("common is %s", got)
+	if got := jsonText(e.brain.m.UserSettings); got != `{"permissions":{"deny":["Cron"]}}` {
+		t.Errorf("user settings are %s", got)
 	}
 	if got := e.project("app").Settings; got != nil {
 		t.Errorf("project settings are %s, want none", jsonText(got))
 	}
-	contains(t, r, "dropped  setting permissions.deny=NotebookEdit from common", "dropped  setting permissions.deny=NotebookEdit from project app")
+	contains(t, r, "dropped  setting permissions.deny=NotebookEdit from user settings", "dropped  setting permissions.deny=NotebookEdit from project app")
 	for _, c := range []struct {
-		common, all bool
-		want        string
-	}{{false, false, "no project app holds"}, {true, false, "no common holds"}, {false, true, "no project nor common holds"}} {
-		if err := e.app.RemoveSetting(target("/w/app"), "model", c.common, c.all, &recorder{}); err == nil || !strings.Contains(err.Error(), c.want) {
+		user bool
+		want string
+	}{{false, "no project app holds model"}, {true, "the user settings do not hold model"}} {
+		if err := e.app.RemoveSetting(app.ProjectRef{Dir: "/w/app", User: c.user}, "model", &recorder{}); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("got %v, want %q", err, c.want)
 		}
 	}
@@ -176,7 +179,7 @@ func TestSetSettingKeepsNoRepeatInAListInTheBrain(t *testing.T) {
 	e := newEnv(t)
 	e.listed("app", "/w/app")
 
-	e.must(&recorder{}, e.app.SetSetting(target("/w/app"), "permissions.allow", []any{"a", "a"}, false, &recorder{}))
+	e.must(&recorder{}, e.app.SetSetting(target("/w/app"), "permissions.allow", []any{"a", "a"}, &recorder{}))
 
 	if got := jsonText(e.project("app").Settings); strings.Contains(got, `"a","a"`) {
 		t.Errorf("project settings are %s", got)
@@ -188,9 +191,20 @@ func TestSetSettingNamesHowToShareAPluginOrAHook(t *testing.T) {
 	e.listed("app", "/w/app")
 	r := &recorder{}
 
-	err := e.app.SetSetting(target("/w/app"), `enabledPlugins."x@y"`, true, false, r)
+	err := e.app.SetSetting(target("/w/app"), `enabledPlugins."x@y"`, true, r)
 
 	if want := "enabledPlugins.x@y is not an allowed setting: share a plugin with nerve plugin add, a hook in hooks"; err == nil || err.Error() != want {
+		t.Errorf("got %v, want %q", err, want)
+	}
+}
+
+func TestSetSettingForTheUserSaysNerveWritesAPluginOrAHookOnlyInAProject(t *testing.T) {
+	e := newEnv(t)
+	r := &recorder{}
+
+	err := e.app.SetSetting(userAt("/w"), `enabledPlugins."x@y"`, true, r)
+
+	if want := "enabledPlugins.x@y is not an allowed setting: nerve writes it only in a project, from the plugins and hooks it lists; write it in ~/.claude/settings.json yourself, where nerve keeps it as a personal setting"; err == nil || err.Error() != want {
 		t.Errorf("got %v, want %q", err, want)
 	}
 }
@@ -199,7 +213,7 @@ func TestSetSettingRefusesAValueClaudeCodeRefuses(t *testing.T) {
 	e := newEnv(t)
 	e.listed("app", "/w/app")
 
-	err := e.app.SetSetting(target("/w/app"), "cleanupPeriodDays", "abc", true, &recorder{})
+	err := e.app.SetSetting(userAt("/w/app"), "cleanupPeriodDays", "abc", &recorder{})
 
 	if err == nil || err.Error() != "cleanupPeriodDays must be a whole number of days, at least 1" || e.brain.saves != 0 {
 		t.Errorf("got %v, %d saves", err, e.brain.saves)
@@ -212,7 +226,7 @@ func TestSetSettingKeepsAValueThatDidNotFitBefore(t *testing.T) {
 	r := &recorder{}
 
 	// From outside the checkout, whose sync refuses the value that does not fit.
-	e.must(r, e.app.SetSetting(app.ProjectRef{Dir: "/w", Project: "app"}, "outputStyle", "Explanatory", false, r))
+	e.must(r, e.app.SetSetting(app.ProjectRef{Dir: "/w", Project: "app"}, "outputStyle", "Explanatory", r))
 }
 
 func TestSetSettingRefusesAnythingButAListOfTextAtOneOfNervesLists(t *testing.T) {
@@ -220,12 +234,12 @@ func TestSetSettingRefusesAnythingButAListOfTextAtOneOfNervesLists(t *testing.T)
 	e.listed("app", "/w/app")
 
 	for key, v := range map[string]any{"permissions.deny": "Cron", "permissions.allow.x": 1.0} {
-		err := e.app.SetSetting(target("/w/app"), key, v, false, &recorder{})
+		err := e.app.SetSetting(target("/w/app"), key, v, &recorder{})
 		if err == nil || !strings.HasSuffix(err.Error(), "must be a list of text, such as [\"Read\"]: nerve setting add adds one item") {
 			t.Errorf("%s: got %v", key, err)
 		}
 	}
-	if err := e.app.AddSetting(target("/w/app"), "permissions.deny", 1.0, true, &recorder{}); err == nil {
+	if err := e.app.AddSetting(userAt("/w/app"), "permissions.deny", 1.0, &recorder{}); err == nil {
 		t.Errorf("added a number to a list of text")
 	}
 	if e.brain.saves != 0 {
@@ -238,7 +252,7 @@ func TestSettingAValueTheBrainHoldsAlreadyChangesNothing(t *testing.T) {
 	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
 	r := &recorder{}
 
-	e.must(r, e.app.SetSetting(target("/w/app"), "model", "opus", false, r))
+	e.must(r, e.app.SetSetting(target("/w/app"), "model", "opus", r))
 
 	if len(e.brain.manifestPushes) > 0 || strings.Contains(r.String(), "set      brain.json") {
 		t.Errorf("pushed %q:\n%s", e.brain.manifestPushes, r)

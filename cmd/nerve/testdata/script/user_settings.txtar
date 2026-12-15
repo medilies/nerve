@@ -1,0 +1,54 @@
+# User settings go to ~/.claude/settings.json: a full sync writes them over
+# drift, keeps the user's own, and status and the session report show the
+# file. A --user command works from any folder, pushes, then writes the file.
+# A file that is a link is refused before anything changes.
+
+exec nerve init brain
+exec nerve setting set --user model opus
+stdout '^set      brain.json \(user settings\): model = "opus"$'
+stdout '^set      .*/\.claude/settings\.json: model = "opus"$'
+grep '"model": "opus"' $HOME/.claude/settings.json
+grep '"user": \{\n    "settings": \{\n      "model": "opus"' $HOME/brain/brain.json
+
+# As /model and /config do.
+replace $HOME/.claude/settings.json '"model": "opus"' '"model": "sonnet", "theme": "dark"'
+exec nerve status
+stdout '^user     .*/\.claude/settings\.json: 1 change waits: nerve sync$'
+stdout '^drift    .*/\.claude/settings\.json: model is "sonnet" here, "opus" in the Brain: keep it with nerve setting set --user model sonnet, or drop all its drift with nerve sync$'
+
+cd proj
+exec nerve project add app
+exec nerve status --hook
+stdout '"systemMessage":"nerve: user     .*settings\.json: 1 change waits: nerve sync'
+exec nerve sync --here
+grep '"model": "sonnet"' $HOME/.claude/settings.json
+! grep '"model"' .claude/settings.local.json
+
+exec nerve sync
+stdout '^set      .*/\.claude/settings\.json: model = "opus" \(was "sonnet"\)$'
+stdout '^personal .*/\.claude/settings\.json: theme = "dark": kept, the Brain does not set it$'
+stdout '^synced   user settings in .*/\.claude/settings\.json$'
+grep '"model": "opus"' $HOME/.claude/settings.json
+grep '"theme": "dark"' $HOME/.claude/settings.json
+exec nerve status
+stdout '^user     .*/\.claude/settings\.json: in step with the Brain$'
+
+# A setting that leaves the user settings goes from the file.
+exec nerve setting rm --user model
+stdout '^dropped  setting model from user settings$'
+stdout '^unset    .*/\.claude/settings\.json: model \(was "opus"\)$'
+! grep '"model"' $HOME/.claude/settings.json
+
+# A file that is a link is refused up front by a --user command, and
+# reported by a full sync, which still syncs every checkout.
+exec nerve setting set --user effortLevel high
+mv $HOME/.claude/settings.json $HOME/dotfiles-settings.json
+symlink $HOME/.claude/settings.json -> $HOME/dotfiles-settings.json
+! exec nerve setting set --user model opus
+stderr 'settings\.json is a link, so nerve would write elsewhere: make it a plain file'
+! grep '"model": "opus"' $HOME/brain/brain.json
+exec nerve setting set model haiku
+! exec nerve sync
+stdout '^problem  .*/\.claude/settings\.json is a link, so nerve would write elsewhere: make it a plain file$'
+stdout 'app is up to date'
+stderr 'the user settings did not sync'

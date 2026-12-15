@@ -25,8 +25,9 @@ const usage = `usage: nerve <command>
   init <brain>                 tell nerve where your Brain is: a clone of your Brain repo, with
                                brain.json at its root. No Brain yet? Create a repo, clone it, add
                                an empty brain.json, commit and push it, then init its path
-  sync [--here] [-f]           make the Brain its remote's, then carry it to each checkout this
-                               machine lists (--here: only the one around the working directory);
+  sync [--here] [-f]           make the Brain its remote's, then carry it to your user settings
+                               file and each checkout this machine lists (--here: only the
+                               checkout around the working directory);
                                it writes the Brain's settings over drift: values here that differ
                                from the Brain's and from what nerve wrote;
                                -f, --force drops the Brain's commits and changes not pushed
@@ -38,8 +39,8 @@ const usage = `usage: nerve <command>
                                changed (--diff: the whole diff), then pin and push the tip, and
                                sync the checkout around the working directory;
                                --dry-run shows the same, and moves no pin
-  status                       the Brain, and how the project around the working directory
-                               stands; outside a listed checkout, every project
+  status                       the Brain, your user settings file, and how the project around the
+                               working directory stands; outside a listed checkout, every project
   check                        validate the Brain (run by its CI)
 
   project add [<name>]         list this checkout as a project, named after its repo or <name>,
@@ -52,10 +53,11 @@ const usage = `usage: nerve <command>
   hook add|rm <name>...        the same for hooks defined in the Brain
   plugin add|rm <plugin>@<marketplace>...   the same for Claude Code plugins
 
-  setting set <key> <value>    set a setting in the project (--common: in common, for every project); value is JSON or text
-  setting add <key> <value>    add one item to a list setting in the project (--common: in common)
+  setting set <key> <value>    set a setting in the project (--user: in your user settings, from any
+                               folder, written to ~/.claude/settings.json); value is JSON or text
+  setting add <key> <value>    add one item to a list setting in the project (--user: in your user settings)
   setting rm <key>[=<value>]   remove a setting, or one item of a list, from the project
-                               (--common: from common; --all: from common and every project)
+                               (--user: from your user settings)
 
   allow add <key>...           let the Brain hold settings keys nerve does not allow itself (allowedSettings)
   allow rm <key>...            take keys out of allowedSettings, once the Brain's settings no longer hold them
@@ -69,7 +71,8 @@ A key that holds a dot is written in double quotes: enabledPlugins."x@y.z".
 -- ends the flags, so a value after it may start with --.
 Commands that change brain.json first bring the remote's, then commit and push the change.
 The skill, agent, hook, plugin and setting commands then sync the checkout around the working
-directory, when the change reaches it.
+directory, when the change reaches it; with --user, the setting commands sync your user
+settings file instead.
 `
 
 // selfSkill is the nerve skill, carried by the binary so the two always
@@ -123,14 +126,14 @@ func helpFor(words []string) string {
 
 // flags are the options a command may take.
 type flags struct {
-	project                  string
-	all, common, here, force bool
-	diff                     bool     // update: the whole diff of each changed skill
-	dryRun                   bool     // update: show, and change nothing
-	hook                     bool     // the session report: print status as a hook's output
-	help                     bool     // print the usage
-	version                  bool     // print nerve's version
-	given                    []string // each flag given, as written
+	project                string
+	all, user, here, force bool
+	diff                   bool     // update: the whole diff of each changed skill
+	dryRun                 bool     // update: show, and change nothing
+	hook                   bool     // the session report: print status as a hook's output
+	help                   bool     // print the usage
+	version                bool     // print nerve's version
+	given                  []string // each flag given, as written
 }
 
 // parseFlags splits args into words and flags. -- ends the flags.
@@ -152,8 +155,8 @@ words:
 			f.version = true
 		case a == "--all":
 			f.all = true
-		case a == "--common":
-			f.common = true
+		case a == "--user":
+			f.user = true
 		case a == "--here":
 			f.here = true
 		case a == "-f" || a == "--force":
@@ -377,7 +380,7 @@ func run(args []string, r *infra.Report) error {
 	if err != nil {
 		return err
 	}
-	ref := app.ProjectRef{Dir: wd, Project: f.project}
+	ref := app.ProjectRef{Dir: wd, Project: f.project, User: f.user}
 	cmd, rest := pos[0], pos[1:]
 	item := slices.Contains(domain.ItemKinds, cmd)
 	// Each command, the flags it takes, and what it runs.
@@ -434,14 +437,14 @@ func run(args []string, r *infra.Report) error {
 	case item && len(rest) > 1 && rest[0] == "rm":
 		allowed, do = []string{"--project", "--all"}, func(a app.App) error { return a.RemoveItem(ref, cmd, rest[1:], f.all, r) }
 	case cmd == "setting" && len(rest) == 3 && rest[0] == "set":
-		allowed = []string{"--project", "--common"}
-		do = func(a app.App) error { return a.SetSetting(ref, rest[1], domain.ParseValue(rest[2]), f.common, r) }
+		allowed = []string{"--project", "--user"}
+		do = func(a app.App) error { return a.SetSetting(ref, rest[1], domain.ParseValue(rest[2]), r) }
 	case cmd == "setting" && len(rest) == 3 && rest[0] == "add":
-		allowed = []string{"--project", "--common"}
-		do = func(a app.App) error { return a.AddSetting(ref, rest[1], domain.ParseValue(rest[2]), f.common, r) }
+		allowed = []string{"--project", "--user"}
+		do = func(a app.App) error { return a.AddSetting(ref, rest[1], domain.ParseValue(rest[2]), r) }
 	case cmd == "setting" && len(rest) == 2 && rest[0] == "rm":
-		allowed = []string{"--project", "--common", "--all"}
-		do = func(a app.App) error { return a.RemoveSetting(ref, rest[1], f.common, f.all, r) }
+		allowed = []string{"--project", "--user"}
+		do = func(a app.App) error { return a.RemoveSetting(ref, rest[1], r) }
 	case cmd == "allow" && len(rest) > 1 && rest[0] == "add":
 		do = func(a app.App) error { return a.AllowSettings(rest[1:], r) }
 	case cmd == "allow" && len(rest) > 1 && rest[0] == "rm":

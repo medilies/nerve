@@ -102,9 +102,6 @@ func (a App) problems(m domain.Manifest) ([]domain.Problem, error) {
 				}
 			}
 		}
-		for _, k := range domain.OverridesOfCommon(pr, m.Common) {
-			problem(domain.ManifestFile, key+".settings."+k, "equals common: drop it from the project")
-		}
 	}
 	return append(p, m.Refusals()...), nil
 }

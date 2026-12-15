@@ -31,7 +31,7 @@ type manifestFile struct {
 	Allowed  []string                `json:"allowedSettings,omitempty"`
 	Sources  []sourceEntry           `json:"sources,omitempty"`
 	Hooks    map[string]hookEntry    `json:"hooks,omitempty"`
-	Common   *commonEntry            `json:"common,omitempty"`
+	User     *userEntry              `json:"user,omitempty"`
 	Projects map[string]projectEntry `json:"projects,omitempty"`
 }
 
@@ -48,7 +48,7 @@ type hookEntry struct {
 	Command string `json:"command"`
 }
 
-type commonEntry struct {
+type userEntry struct {
 	Settings map[string]any `json:"settings,omitempty"`
 }
 
@@ -66,6 +66,9 @@ func (b BrainCheckout) Load() (domain.Manifest, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return domain.Manifest{}, fmt.Errorf("%s has no %s: a Brain is a git repo with %[2]s at its top; make one there, or run nerve init on the folder that holds yours", b.root, domain.ManifestFile)
 	}
+	if err != nil && err.Error() == `unknown key "common"` { // the key the user settings replaced
+		err = fmt.Errorf(`%w: move its settings to "user": {"settings": {...}}`, err)
+	}
 	if err != nil {
 		return domain.Manifest{}, fmt.Errorf("%s: %w", domain.ManifestFile, err)
 	}
@@ -79,8 +82,8 @@ func (b BrainCheckout) Load() (domain.Manifest, error) {
 			m.Hooks[name] = domain.Hook(h)
 		}
 	}
-	if f.Common != nil {
-		m.Common = settings(f.Common.Settings)
+	if f.User != nil {
+		m.UserSettings = settings(f.User.Settings)
 	}
 	m.Projects = map[string]*domain.Project{}
 	for name, p := range f.Projects {
@@ -117,8 +120,8 @@ func (b BrainCheckout) Save(m domain.Manifest) error {
 			f.Hooks[name] = hookEntry(h)
 		}
 	}
-	if len(m.Common) > 0 {
-		f.Common = &commonEntry{Settings: m.Common}
+	if len(m.UserSettings) > 0 {
+		f.User = &userEntry{Settings: m.UserSettings}
 	}
 	if len(m.Projects) > 0 {
 		f.Projects = map[string]projectEntry{}

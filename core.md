@@ -10,7 +10,7 @@
 ## A remote brain repo is the source of truth
 
 - It has my personal skills files
-- non sensitive setting per project and common for all projects
+- non sensitive settings: the user's, and each project's
 - It references 3rd party skills with hashes
 - hooks, plugins...
 - all in a json file
@@ -24,7 +24,7 @@ no support at the moment
 Everything it does is explicit and returns understandable output
 
 - push from a project overrides the brain
-- sync override the project with what is on the brain
+- sync overrides the user's settings and the project with what is on the brain
 - update looks for latest third party skill hashes and updates them in current project and the brain
 - A conflict in the brain fails and returns a failure message with diff
 - -f ignores conflicts

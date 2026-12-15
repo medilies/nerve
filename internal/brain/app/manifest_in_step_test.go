@@ -33,17 +33,17 @@ func brainCommands(e *env) []struct {
 			return e.app.RemoveItem(target("/w/app"), "skill", []string{"tdd"}, true, r)
 		}},
 		{"setting set", "nerve: set model in project app", func(r *recorder) error {
-			return e.app.SetSetting(target("/w/app"), "model", "opus", false, r)
+			return e.app.SetSetting(target("/w/app"), "model", "opus", r)
 		}},
-		{"setting set --common", "nerve: set model in common", func(r *recorder) error {
-			return e.app.SetSetting(target("/w/app"), "model", "opus", true, r)
+		{"setting set --user", "nerve: set model in user settings", func(r *recorder) error {
+			return e.app.SetSetting(userAt("/w/app"), "model", "opus", r)
 		}},
 		{"setting add", "nerve: add an item to permissions.allow in project app", func(r *recorder) error {
-			return e.app.AddSetting(target("/w/app"), "permissions.allow", "Read", false, r)
+			return e.app.AddSetting(target("/w/app"), "permissions.allow", "Read", r)
 		}},
 		{"setting rm", "nerve: remove outputStyle from project app", func(r *recorder) error {
 			e.project("app").Settings = map[string]any{"outputStyle": "x"}
-			return e.app.RemoveSetting(target("/w/app"), "outputStyle", false, false, r)
+			return e.app.RemoveSetting(target("/w/app"), "outputStyle", r)
 		}},
 		{"allow add", "nerve: allow statusLine", func(r *recorder) error { return e.app.AllowSettings([]string{"statusLine"}, r) }},
 		{"allow rm", "nerve: stop allowing statusLine", func(r *recorder) error {
@@ -121,7 +121,7 @@ func TestACommandWhosePushFailsChangesNothing(t *testing.T) {
 
 func TestARefusedSettingPushesNothing(t *testing.T) {
 	e := brainEnv(t)
-	err := e.app.SetSetting(target("/w/app"), "theme", "dark", false, &recorder{})
+	err := e.app.SetSetting(target("/w/app"), "theme", "dark", &recorder{})
 	if err == nil || len(e.brain.manifestPushes) != 0 || e.brain.saves != 0 {
 		t.Errorf("manifestPushes %q", e.brain.manifestPushes)
 	}

@@ -12,7 +12,7 @@ import (
 // fields are set as that kind needs.
 type Event struct {
 	Kind    string
-	Project string // "" for common, where an event can be about either
+	Project string // for EvDropped, "" is the user settings
 	Path    string
 	Target  string
 	Item    string // kind and name, such as "skill grilling"; for drift in a list, the item as JSON
@@ -52,11 +52,14 @@ const (
 	EvDropped      = "dropped"          // Item left Project
 	EvProject      = "project"          // Project; Detail describes it
 	EvCheckout     = "checkout"         // Path belongs to Project; Detail its sync state
+	EvUser         = "user"             // Path is the user's settings file; Detail its sync state
 	EvItem         = "item"             // Item of Project; Detail says where it comes from
 	EvCleaned      = "cleaned"          // nerve took its links and settings out of Path; Detail says why
 	EvUnlisted     = "unlisted"         // this machine no longer lists Path, a checkout of Project: it is gone, or Detail says why
 	EvSynced       = "synced"           // Project at Path is at Brain commit Target
-	EvUpToDate     = "up-to-date"       // Project at Path is at Brain commit Target, and nothing changed
+	EvUpToDate     = "up-to-date"       // likewise, and nothing changed
+	EvUserSynced   = "user-synced"      // the user's settings file at Path holds the Brain's user settings
+	EvUserUpToDate = "user-up-to-date"  // likewise, and nothing changed
 	EvUsage        = "usage"            // Detail is how to run nerve
 	EvAllowed      = "allowed"          // allowedSettings lists Key now, or Detail "already"
 	EvDisallowed   = "disallowed"       // allowedSettings no longer lists Key
@@ -100,7 +103,7 @@ func (e Event) line() string {
 		if e.Key != "" {
 			return fmt.Sprintf("problem  %s: %s: %s", e.Path, e.Key, e.Detail)
 		}
-		return fmt.Sprintf("problem  %s: %s", e.Path, e.Detail)
+		return "problem  " + at(e.Path) + e.Detail
 	case EvDiff:
 		return e.Detail
 	case EvTip:
@@ -157,13 +160,15 @@ func (e Event) line() string {
 		return fmt.Sprintf("added    %s to project %s", e.Item, e.Project)
 	case EvDropped:
 		if e.Project == "" {
-			return fmt.Sprintf("dropped  %s from common", e.Item)
+			return fmt.Sprintf("dropped  %s from user settings", e.Item)
 		}
 		return fmt.Sprintf("dropped  %s from project %s", e.Item, e.Project)
 	case EvProject:
 		return fmt.Sprintf("project  %s: %s", e.Project, e.Detail)
 	case EvCheckout:
 		return fmt.Sprintf("checkout %s (%s): %s", e.Path, e.Project, e.Detail)
+	case EvUser:
+		return fmt.Sprintf("user     %s: %s", e.Path, e.Detail)
 	case EvItem:
 		return fmt.Sprintf("%-8s %s", e.Item, e.Detail)
 	case EvCleaned:
@@ -177,6 +182,10 @@ func (e Event) line() string {
 		return fmt.Sprintf("synced   %s at %s in %s", e.Project, Short(e.Target), e.Path)
 	case EvUpToDate:
 		return fmt.Sprintf("%s is up to date at %s in %s", e.Project, Short(e.Target), e.Path)
+	case EvUserSynced:
+		return "synced   user settings in " + e.Path
+	case EvUserUpToDate:
+		return "user settings are up to date in " + e.Path
 	}
 	return e.Detail
 }

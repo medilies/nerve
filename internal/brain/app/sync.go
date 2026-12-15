@@ -1,7 +1,6 @@
 package app
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -31,11 +30,12 @@ type syncer struct {
 	here string // the checkout around the working directory, if any
 }
 
-// Sync makes the Brain equal to its remote, then carries it to every
-// checkout this machine lists, or only to the one around the working
-// directory. A checkout that fails is reported, and the others still sync;
-// what the run changed on this machine is saved either way. A sync that
-// cannot run leaves the Brain as it is.
+// Sync makes the Brain equal to its remote, then carries it to the user's
+// settings file and every checkout this machine lists, or only to the
+// checkout around the working directory. A checkout that fails is
+// reported, and the others still sync; what the run changed on this
+// machine is saved either way. A sync that cannot run leaves the Brain as
+// it is.
 func (a App) Sync(o SyncOptions, r Reporter) error {
 	// This machine's file names the Brain, and the checkout here.
 	machine, err := a.Machine.Load()
@@ -83,6 +83,13 @@ func (a App) Sync(o SyncOptions, r Reporter) error {
 			s.here = t.Top
 		}
 	}
+	var errs []error
+	if !o.Here {
+		if err := a.syncUser(l.m, r); err != nil {
+			r.Add(Event{Kind: EvProblem, Detail: err.Error()})
+			errs = append(errs, errors.New("the user settings did not sync"))
+		}
+	}
 	failed := 0
 	for _, c := range checkouts {
 		p := l.m.Projects[c.Project]
@@ -107,7 +114,6 @@ func (a App) Sync(o SyncOptions, r Reporter) error {
 			failed++
 		}
 	}
-	var errs []error
 	if len(gone) > 0 {
 		err := a.Machine.Save(l.machine)
 		for _, e := range gone {
@@ -283,8 +289,7 @@ func (s *syncer) syncTree(name string, p *domain.Project, dir string) (err error
 		return err
 	}
 	want := domain.Want(s.m, p, s.cmd, s.Brain.Root())
-	path := settingsPath(dir)
-	if err := s.reconcile(path, want, &st); err != nil {
+	if err := s.writeSettings(settingsPath(dir), want, &st.FileState, s.r); err != nil {
 		return err
 	}
 	st.Commit = s.Brain.Head()
@@ -360,22 +365,32 @@ func (a App) exclude(tree domain.Tree, links map[string]domain.Link) error {
 	})
 }
 
-// reconcile writes a settings file as the Brain wants it, over drift, and
-// keeps personal settings. It reports each key it changes, with the value it
-// had, and each personal setting the first time it sees it.
-func (s *syncer) reconcile(path string, want map[string]any, st *domain.TreeState) error {
-	current, err := s.Trees.ReadSettings(path)
+// reconcile reads the settings file at path, and works out what it should
+// hold to match want, given what nerve last did to it.
+func (a App) reconcile(path string, want map[string]any, st domain.FileState) (domain.Reconciliation, error) {
+	current, err := a.Trees.ReadSettings(path)
+	if err != nil {
+		return domain.Reconciliation{}, err
+	}
+	return domain.Reconcile(current, st.Settings, want), nil
+}
+
+// writeSettings writes the settings file at path as the Brain wants it,
+// over drift, and keeps personal settings. It reports each key it changes,
+// with the value it had, and each personal setting the first time it sees
+// it.
+func (a App) writeSettings(path string, want map[string]any, st *domain.FileState, r Reporter) error {
+	rc, err := a.reconcile(path, want, *st)
 	if err != nil {
 		return err
 	}
-	rc := domain.Reconcile(current, st.Settings, want)
 	if rc.Write {
-		if err := s.Trees.WriteSettings(path, rc.Result); err != nil {
+		if err := a.Trees.WriteSettings(path, rc.Result); err != nil {
 			return err
 		}
 	}
 	for _, c := range rc.Changes {
-		s.r.Add(Event{Kind: EvSetting, Path: path, Key: c.Key, Local: c.Before, Brain: c.After})
+		r.Add(Event{Kind: EvSetting, Path: path, Key: c.Key, Local: c.Before, Brain: c.After})
 	}
 	names, shown := domain.PersonalKeys(rc.Personal)
 	for _, n := range names {
@@ -386,81 +401,74 @@ func (s *syncer) reconcile(path string, want map[string]any, st *domain.TreeStat
 		if shown[n].Item {
 			e.Item = shown[n].After
 		}
-		s.r.Add(e)
+		r.Add(e)
 	}
 	st.Settings, st.Personal = rc.Next, names
 	return nil
 }
 
-// driftSite is where settings drift: the settings file of a checkout of
-// project, the one around the working directory or not, and the layers
-// that give the Brain's values. A sync overwrites drift; status reports
-// it.
-type driftSite struct {
-	path, project    string
-	here             bool
-	common, settings map[string]any
-}
-
-// event reports drift c, with the command that keeps the change in the
-// Brain, where one does, and the one that drops it.
-func (d driftSite) event(c domain.Change) Event {
-	e := Event{Kind: EvDrift, Path: d.path, Key: c.Key, Local: c.After, Brain: c.Before}
-	if c.Item { // an item the Brain has, gone from here: one only here is personal
-		e.Item = c.Before
+// userFile is where the user's own settings file is. It refuses one nerve
+// would write somewhere else: a link, or one in a linked folder.
+func (a App) userFile() (string, error) {
+	path, err := a.Machine.UserSettingsPath()
+	if err != nil {
+		return "", fmt.Errorf("%s: %w", domain.UserSettingsFile, err)
 	}
-	e.Fix = "drop all drift here with nerve sync --here"
-	if !d.here {
-		e.Fix = "drop all its drift by running nerve sync --here in it"
-	}
-	if domain.WrittenByNerve(c.Leaf) { // from a plugin or hook the project lists: no setting keeps it
-		return e
-	}
-	verb, words := "set", []string{c.Key, valueText(c.After)}
-	switch {
-	case c.Item:
-		verb, words = "rm", []string{c.Key + "=" + valueText(c.Before)}
-	case c.After == "unset":
-		verb, words = "rm", []string{c.Key}
-	}
-	keep, flag := "keep it with ", ""
-	switch {
-	case verb == "rm" && domain.Gives(d.common, c): // no project takes out what common gives
-		keep, flag = "keep it in every project with ", "--common"
-		if domain.Gives(d.settings, c) {
-			flag = "--all"
+	for _, p := range []string{filepath.Dir(path), path} {
+		if _, ok := a.Trees.LinkTarget(p); ok {
+			what := "folder"
+			if p == path {
+				what = "file"
+			}
+			return "", fmt.Errorf("%s is a link, so nerve would write elsewhere: make it a plain %s", p, what)
 		}
-	case !d.here:
-		flag = "--project " + d.project
 	}
-	e.Fix = keep + settingCommand(verb, flag, words) + ", or " + e.Fix
-	return e
+	return path, nil
 }
 
-// settingCommand is nerve setting verb with flag, then words, each as one
-// shell word, after -- when one starts with -.
-func settingCommand(verb, flag string, words []string) string {
-	cmd := "nerve setting " + verb
-	if flag != "" {
-		cmd += " " + flag
+// userState is what nerve last did to the user's file. A state it cannot
+// read is reported and started again, as at a first sync.
+func (a App) userState(r Reporter) (domain.FileState, error) {
+	st, err := a.Machine.UserState()
+	if !errors.Is(err, ErrUnreadable) {
+		return st, err
 	}
-	if slices.ContainsFunc(words, func(w string) bool { return strings.HasPrefix(w, "-") }) {
-		cmd += " --"
+	st = domain.FileState{}
+	if err := a.Machine.SaveUserState(st); err != nil {
+		return st, err
 	}
-	for _, w := range words {
-		cmd += " " + domain.ShellWord(w)
-	}
-	return cmd
+	r.Add(Event{Kind: EvProblem, Detail: err.Error() + ": nerve starts it again, as at a first sync"})
+	return st, nil
 }
 
-// valueText is a value shown as JSON, as a user writes it on the command
-// line: text that reads back as itself bare, else its JSON.
-func valueText(shown string) string {
-	var s string
-	if json.Unmarshal([]byte(shown), &s) == nil && domain.ParseValue(s) == any(s) {
-		return s
+// syncUser carries the Brain's user settings to the user's file, and
+// records what it did. It leaves alone a file the Brain never gave any.
+func (a App) syncUser(m domain.Manifest, r Reporter) error {
+	st, err := a.userState(r)
+	if err != nil {
+		return err
 	}
-	return shown
+	want := domain.UserWant(m, a.Brain.Root())
+	if want == nil && st.Settings == nil {
+		return nil
+	}
+	path, err := a.userFile()
+	if err != nil {
+		return err
+	}
+	c := &changes{Reporter: r}
+	if err := a.writeSettings(path, want, &st, c); err != nil {
+		return err
+	}
+	if err := a.Machine.SaveUserState(st); err != nil {
+		return err
+	}
+	kind := EvUserUpToDate
+	if c.n > 0 {
+		kind = EvUserSynced
+	}
+	r.Add(Event{Kind: kind, Path: path})
+	return nil
 }
 
 // ours says whether the link at rel in dir is still the one nerve made: a

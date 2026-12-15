@@ -1,6 +1,6 @@
 # Plan: user settings, project settings, and a sync that overwrites
 
-Status: planned, 2026-12-15. Words are those of [GLOSSARY.md](../../GLOSSARY.md), which already holds the new ones. Ideas left out go to the [backlog](../backlog.md).
+Status: done, 2026-12-15; user settings are ADR 0019, the overlay's end ADR 0017, and drift ADR 0018. Words are those of [GLOSSARY.md](../../GLOSSARY.md), which already holds the new ones. Ideas left out go to the [backlog](../backlog.md).
 
 ## Why
 

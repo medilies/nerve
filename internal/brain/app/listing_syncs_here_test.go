@@ -2,7 +2,6 @@ package app_test
 
 import (
 	"reflect"
-	"strings"
 	"testing"
 
 	"github.com/medilies/nerve/internal/brain/app"
@@ -127,24 +126,22 @@ func TestRemoveItemRefusesEveryNameWhenOneIsNotListed(t *testing.T) {
 }
 
 func TestSetSettingWritesItInTheCheckoutHere(t *testing.T) {
-	for _, common := range []bool{false, true} {
-		e := brainEnv(t)
-		r := &recorder{}
+	e := brainEnv(t)
+	r := &recorder{}
 
-		e.must(r, e.app.SetSetting(target("/w/app"), "model", "opus", common, r))
+	e.must(r, e.app.SetSetting(target("/w/app"), "model", "opus", r))
 
-		if got := e.settings("/w/app")["model"]; got != "opus" {
-			t.Errorf("common %v: model here is %v", common, got)
-		}
+	if got := e.settings("/w/app")["model"]; got != "opus" {
+		t.Errorf("model here is %v", got)
 	}
 }
 
 func TestRemoveSettingTakesItOutOfTheCheckoutHere(t *testing.T) {
 	e := brainEnv(t)
-	e.must(&recorder{}, e.app.SetSetting(target("/w/app"), "model", "opus", false, &recorder{}))
+	e.must(&recorder{}, e.app.SetSetting(target("/w/app"), "model", "opus", &recorder{}))
 	r := &recorder{}
 
-	e.must(r, e.app.RemoveSetting(target("/w/app"), "model", false, false, r))
+	e.must(r, e.app.RemoveSetting(target("/w/app"), "model", r))
 
 	if got, ok := e.settings("/w/app")["model"]; ok {
 		t.Errorf("model here is %v", got)
@@ -155,7 +152,7 @@ func TestSetSettingRefusesACheckoutHereSyncWouldRefuseAndChangesNothing(t *testi
 	e := brainEnv(t)
 	e.trees.unignored["/w/app"] = true
 
-	err := e.app.SetSetting(target("/w/app"), "model", "opus", true, &recorder{})
+	err := e.app.SetSetting(target("/w/app"), "model", "opus", &recorder{})
 
 	if err == nil || e.brain.saves != 0 {
 		t.Errorf("err %v, saves %d: want a refusal that changes nothing", err, e.brain.saves)
@@ -196,28 +193,15 @@ func TestRemoveItemFromEveryProjectUnlinksItHere(t *testing.T) {
 	}
 }
 
-func TestRemoveSettingFromCommonOrEveryProjectTakesItOutHere(t *testing.T) {
-	for _, all := range []bool{false, true} {
-		e := brainEnv(t)
-		e.must(&recorder{}, e.app.SetSetting(target("/w/app"), "model", "opus", true, &recorder{}))
-		r := &recorder{}
-
-		e.must(r, e.app.RemoveSetting(target("/w/app"), "model", !all, all, r))
-
-		if got, ok := e.settings("/w/app")["model"]; ok {
-			t.Errorf("all %v: model here is %v", all, got)
-		}
-	}
-}
-
-func TestRemoveSettingOnlyCommonHoldsNamesTheCommandForEveryProject(t *testing.T) {
+func TestRemoveSettingTakesItOutHere(t *testing.T) {
 	e := brainEnv(t)
-	e.brain.m.Common = map[string]any{"model": "opus"}
+	e.must(&recorder{}, e.app.SetSetting(target("/w/app"), "model", "opus", &recorder{}))
+	r := &recorder{}
 
-	err := e.app.RemoveSetting(target("/w/app"), "model", false, false, &recorder{})
+	e.must(r, e.app.RemoveSetting(target("/w/app"), "model", r))
 
-	if err == nil || !strings.Contains(err.Error(), "nerve setting rm --common model") {
-		t.Errorf("got %v, want the command that takes it out of every project", err)
+	if got, ok := e.settings("/w/app")["model"]; ok {
+		t.Errorf("model here is %v", got)
 	}
 }
 
@@ -231,7 +215,7 @@ func TestSetSettingOverwritesAllDriftHere(t *testing.T) {
 	e.settings("/w/app")["effortLevel"] = "low"
 	r := &recorder{}
 
-	e.must(r, e.app.SetSetting(target("/w/app"), "model", "haiku", false, r))
+	e.must(r, e.app.SetSetting(target("/w/app"), "model", "haiku", r))
 
 	if got := e.settings("/w/app"); got["model"] != "haiku" || got["effortLevel"] != "high" {
 		t.Errorf("settings here are %v, want model haiku and effortLevel back to high", got)
@@ -245,7 +229,7 @@ func TestSetSettingToTheBrainsValueDropsItsDriftHere(t *testing.T) {
 	e.settings("/w/app")["model"] = "sonnet"
 	r := &recorder{}
 
-	e.must(r, e.app.SetSetting(target("/w/app"), "model", "opus", false, r))
+	e.must(r, e.app.SetSetting(target("/w/app"), "model", "opus", r))
 
 	if got := e.settings("/w/app")["model"]; got != "opus" {
 		t.Errorf("model here is %v", got)
@@ -259,7 +243,7 @@ func TestAddSettingOverwritesTheDriftOfItsItemHere(t *testing.T) {
 	e.settings("/w/app")["permissions"] = map[string]any{"allow": []any{}}
 	r := &recorder{}
 
-	e.must(r, e.app.AddSetting(target("/w/app"), "permissions.allow", "Read", false, r))
+	e.must(r, e.app.AddSetting(target("/w/app"), "permissions.allow", "Read", r))
 
 	if got := jsonText(e.settings("/w/app")["permissions"]); got != `{"allow":["Read"]}` {
 		t.Errorf("permissions here are %s", got)

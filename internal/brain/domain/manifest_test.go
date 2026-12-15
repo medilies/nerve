@@ -40,7 +40,7 @@ func TestValidateRefusesWhatAManifestCannotHold(t *testing.T) {
 		`app: agent "rv" is listed twice`:                      {Projects: map[string]*domain.Project{"app": {Agents: []string{"rv", "rv"}}}},
 		`app: hook "fmt" is listed twice`:                      {Projects: map[string]*domain.Project{"app": {Hooks: []string{"fmt", "fmt"}}}},
 		`plugin "a@b" is listed twice`:                         {Projects: map[string]*domain.Project{"app": {Plugins: []string{"a@b", "a@b"}}}},
-		`common.settings.x: settings cannot hold null`:         {Common: map[string]any{"x": nil}},
+		`user.settings.x: settings cannot hold null`:           {UserSettings: map[string]any{"x": nil}},
 		`projects.app.settings.a.b: settings cannot hold null`: {Projects: map[string]*domain.Project{"app": {Settings: map[string]any{"a": map[string]any{"b": []any{nil}}}}}},
 	} {
 		if err := m.Validate(); err == nil || !strings.Contains(err.Error(), want) {
@@ -92,7 +92,7 @@ func TestSourceOfFindsTheSourceListingASkill(t *testing.T) {
 func TestRefusalsLeaveSecretsInAllowedSettingsToTheUser(t *testing.T) {
 	m := domain.Manifest{
 		AllowedSettings: []string{"env"},
-		Common:          map[string]any{"env": map[string]any{"TOKEN": "ghp_abcdefghijklmnopqrstuvwxyz0123"}},
+		UserSettings:    map[string]any{"env": map[string]any{"TOKEN": "ghp_abcdefghijklmnopqrstuvwxyz0123"}},
 		Projects: map[string]*domain.Project{"app": {Settings: map[string]any{
 			"permissions": map[string]any{"allow": []any{"Bash(curl -u admin:s3cret https://x)", "Read(/home/bob/x)"}},
 		}}},
@@ -112,14 +112,14 @@ func refusals(m domain.Manifest) string {
 
 func TestRefusalsRefuseASettingNoListAllows(t *testing.T) {
 	m := domain.Manifest{
-		Common: map[string]any{"model": "opus", "attribution": map[string]any{"commit": ""}, "includeCoAuthoredBy": false, "statusLine": map[string]any{"command": "~/bin/line"}},
+		UserSettings: map[string]any{"model": "opus", "attribution": map[string]any{"commit": ""}, "includeCoAuthoredBy": false, "statusLine": map[string]any{"command": "~/bin/line"}},
 		Projects: map[string]*domain.Project{"app": {Settings: map[string]any{
 			"permissions": map[string]any{"allow": []any{"Bash(make)"}, "additionalDirectories": []any{"../lib"}},
 		}}},
 	}
 
-	want := "common.settings.includeCoAuthoredBy: not an allowed setting: run nerve allow add includeCoAuthoredBy, or take it out with nerve setting rm --common includeCoAuthoredBy\n" +
-		"common.settings.statusLine.command: not an allowed setting: run nerve allow add statusLine.command, or take it out with nerve setting rm --common statusLine.command\n" +
+	want := "user.settings.includeCoAuthoredBy: not an allowed setting: run nerve allow add includeCoAuthoredBy, or take it out with nerve setting rm --user includeCoAuthoredBy\n" +
+		"user.settings.statusLine.command: not an allowed setting: run nerve allow add statusLine.command, or take it out with nerve setting rm --user statusLine.command\n" +
 		"projects.app.settings.permissions.additionalDirectories: not an allowed setting: run nerve allow add permissions.additionalDirectories, or take it out with nerve setting rm --project app permissions.additionalDirectories"
 	if got := refusals(m); got != want {
 		t.Errorf("problems are\n%s\nwant\n%s", got, want)
@@ -129,7 +129,7 @@ func TestRefusalsRefuseASettingNoListAllows(t *testing.T) {
 func TestAllowedSettingsLetTheBrainHoldMoreKeys(t *testing.T) {
 	m := domain.Manifest{
 		AllowedSettings: []string{"statusLine", `extraKnownMarketplaces."acme.tools"`},
-		Common:          map[string]any{"statusLine": map[string]any{"command": "~/bin/line"}, "extraKnownMarketplaces": map[string]any{"acme.tools": true}},
+		UserSettings:    map[string]any{"statusLine": map[string]any{"command": "~/bin/line"}, "extraKnownMarketplaces": map[string]any{"acme.tools": true}},
 	}
 
 	if got := refusals(m); got != "" {
@@ -168,14 +168,14 @@ func TestListGivesEachItemKindsList(t *testing.T) {
 
 func TestRefusalsRefuseASettingNerveAllowsHeldAsClaudeCodeRefusesIt(t *testing.T) {
 	m := domain.Manifest{
-		Common:   map[string]any{"permissions": map[string]any{"deny": "Cron"}},
-		Projects: map[string]*domain.Project{"app": {Settings: map[string]any{"permissions": map[string]any{"allow": map[string]any{"x": 1.0}, "defaultMode": "x"}}}},
+		UserSettings: map[string]any{"permissions": map[string]any{"deny": "Cron"}},
+		Projects:     map[string]*domain.Project{"app": {Settings: map[string]any{"permissions": map[string]any{"allow": map[string]any{"x": 1.0}, "defaultMode": "x"}}}},
 	}
 
 	got := refusals(m)
 
 	for _, want := range []string{
-		`common.settings.permissions.deny: must be a list of text, such as ["Read"]`,
+		`user.settings.permissions.deny: must be a list of text, such as ["Read"]`,
 		`projects.app.settings.permissions.allow: must be a list of text, such as ["Read"]`,
 		`projects.app.settings.permissions.defaultMode: must be one of`,
 	} {
@@ -186,9 +186,17 @@ func TestRefusalsRefuseASettingNerveAllowsHeldAsClaudeCodeRefusesIt(t *testing.T
 }
 
 func TestRefusalsSayHowToShareASettingNerveWrites(t *testing.T) {
-	m := domain.Manifest{Common: map[string]any{"enabledPlugins": map[string]any{"x@y": true}}}
+	m := domain.Manifest{Projects: map[string]*domain.Project{"app": {Settings: map[string]any{"enabledPlugins": map[string]any{"x@y": true}}}}}
 
-	if got := refusals(m); !strings.Contains(got, `common.settings.enabledPlugins.x@y: not an allowed setting: share a plugin with nerve plugin add, a hook in hooks`) || strings.Contains(got, "allowedSettings") {
+	if got := refusals(m); !strings.Contains(got, `projects.app.settings.enabledPlugins.x@y: not an allowed setting: share a plugin with nerve plugin add, a hook in hooks`) || strings.Contains(got, "allowedSettings") {
+		t.Errorf("got:\n%s", got)
+	}
+}
+
+func TestRefusalsSayTheUserSettingsCannotHoldASettingNerveWrites(t *testing.T) {
+	m := domain.Manifest{UserSettings: map[string]any{"hooks": map[string]any{"Stop": []any{}}}}
+
+	if got := refusals(m); !strings.Contains(got, `user.settings.hooks.Stop: not an allowed setting: nerve writes it only in a project, from the plugins and hooks it lists: take it out with nerve setting rm --user hooks.Stop`) {
 		t.Errorf("got:\n%s", got)
 	}
 }
@@ -240,7 +248,7 @@ func TestShellWordQuotesOnlyWhatAShellWouldChange(t *testing.T) {
 }
 
 func TestARefusalNamesTheAllowCommandAsAShellTakesIt(t *testing.T) {
-	m := domain.Manifest{Common: map[string]any{"extraKnownMarketplaces": map[string]any{"acme.tools": map[string]any{"source": "x"}}}}
+	m := domain.Manifest{UserSettings: map[string]any{"extraKnownMarketplaces": map[string]any{"acme.tools": map[string]any{"source": "x"}}}}
 
 	got := refusals(m)
 

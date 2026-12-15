@@ -12,11 +12,14 @@ Ideas left out of [ADR 0005](adr/0005-projects-opt-in.md) to keep it minimal. Ta
 - **Pinned plugin marketplaces.** Pin a plugin's marketplace to a commit the way skills are pinned, so plugin updates are reviewed too.
 - **Third-party agents.** Agents from other repos at a pinned commit, like third-party skills.
 - **Per-project standing instructions.** Instructions carried to one project, without editing its `CLAUDE.md`.
-- **User-level opt-in.** Carrying a few things to every config again (keybindings, a status line), explicitly listed.
+- **User-level opt-in beyond settings.** Carrying what is not a setting to the user's config (keybindings), explicitly listed.
+- **User settings per machine.** A switch that keeps one machine's `~/.claude/settings.json` out of a full sync. Today every machine gets the user settings.
+- **Other config folders.** Writing user settings where `CLAUDE_CONFIG_DIR`, or a second config folder, points. Today nerve writes only `~/.claude/settings.json`.
+- **Values only the user's file takes.** Letting user settings hold what Claude Code takes only from `~/.claude/settings.json`, such as `"bypassPermissions"` for `permissions.defaultMode`. Today one rule serves both kinds of settings, and refuses those.
 - **`nerve skill new`.** Create an own skill from the CLI. Until then, the nerve skill writes it.
 - **Deleting from the Brain.** A stronger verb than `rm` (such as `wipe` or `prune`) that deletes an own skill or agent, or a third-party source, refused while a project uses it. Until then, delete the folder or entry by hand.
 - **Importing a checkout's settings.** `nerve project add` records the settings the checkout already has, so the user need not move each one into the Brain by hand before the first sync overwrites it. The challenges, which made the first version go:
-  - Each key must go to the right place: the project, `common`, or nowhere because `common` gives it or the Brain does not allow it. Lists that share items with `common` have to be split.
+  - Each key must go to the right place: the project, or nowhere because the Brain does not allow it.
   - Nothing may reach the Brain unseen: each key needs the same checks, and the same review by the user, as `setting set`.
   - nerve's own hook, written by an earlier sync, must not be imported.
 - **A full list of links in `status`.** `status` lists only links that are gone or broken; one in order shows in `.claude/` and the project's entry. A flag could list them all, under a name other than `--all`, which means every project.

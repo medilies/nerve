@@ -110,7 +110,7 @@ func stillHeld(m domain.Manifest) error {
 		}
 		return nil
 	}
-	if err := held("common.settings.", "--common", m.Common); err != nil {
+	if err := held("user.settings.", "--user", m.UserSettings); err != nil {
 		return err
 	}
 	for _, name := range domain.SortedKeys(m.Projects) {

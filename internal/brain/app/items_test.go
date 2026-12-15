@@ -12,6 +12,9 @@ import (
 
 func target(dir string) app.ProjectRef { return app.ProjectRef{Dir: dir} }
 
+// userAt is the user settings, for a setting command run in dir.
+func userAt(dir string) app.ProjectRef { return app.ProjectRef{Dir: dir, User: true} }
+
 func appSyncAll() app.SyncOptions { return app.SyncOptions{} }
 
 func TestAddItemAddsWhatTheBrainOffers(t *testing.T) {
@@ -334,7 +337,7 @@ func TestAddItemSaysAnItemIsListedBeforeAnythingElse(t *testing.T) {
 
 func TestPushSaysHowManyProblemsAsPeopleDo(t *testing.T) {
 	e := newEnv(t)
-	e.brain.m.Common = map[string]any{"apiKeyHelper": "x"}
+	e.brain.m.UserSettings = map[string]any{"apiKeyHelper": "x"}
 
 	err := e.app.Push("x", false, &recorder{})
 

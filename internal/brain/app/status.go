@@ -1,19 +1,21 @@
 package app
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/medilies/nerve/internal/brain/domain"
 )
 
-// Status says where the Brain is and what it holds that is not pushed, and
-// how the target project stands: what waits for a sync, links, the team's
-// skills, and drift. Outside a listed checkout, it lists the projects
-// instead. It changes nothing.
+// Status says where the Brain is and what it holds that is not pushed, how
+// the user's settings file stands, and how the target project stands: what
+// waits for a sync, links, the team's skills, and drift. Outside a listed
+// checkout, it lists the projects instead. It changes nothing.
 func (a App) Status(ref ProjectRef, r Reporter) error {
 	machine, err := a.Machine.Load()
 	if err != nil {
@@ -31,6 +33,9 @@ func (a App) Status(ref ProjectRef, r Reporter) error {
 		brain.Fix = "nerve push"
 	}
 	r.Add(brain)
+	if err := a.userStatus(m, r); err != nil {
+		return err
+	}
 	l := loaded{machine: machine, m: m}
 	tree, name, err := a.here(machine, ref.Dir)
 	dirs := []string{tree.Top}
@@ -136,21 +141,18 @@ func (a App) treeStatus(m domain.Manifest, name string, p *domain.Project, dir s
 	if err != nil {
 		return err
 	}
-	path := settingsPath(dir)
-	current, err := a.Trees.ReadSettings(path)
+	file := settingsPath(dir)
+	rc, err := a.reconcile(file, domain.Want(m, p, cmd, a.Brain.Root()), st.FileState)
 	if err != nil {
 		return err
 	}
-	rc := domain.Reconcile(current, st.Settings, domain.Want(m, p, cmd, a.Brain.Root()))
 	pending += len(rc.Changes)
 	e := Event{Kind: EvCheckout, Path: dir, Project: name, Detail: syncState(st, a.Brain.Head())}
 	switch {
 	case pending == 0 && st.Commit != "": // behind only by pushes that change nothing here
 		e.Detail = "synced at " + Short(st.Commit) + ", in step with the Brain"
-	case pending == 1:
-		e.Detail += "; 1 change waits"
-	case pending > 1:
-		e.Detail += fmt.Sprintf("; %d changes wait", pending)
+	case pending > 0:
+		e.Detail += "; " + waiting(pending)
 	}
 	if pending > 0 {
 		e.Fix = "nerve sync"
@@ -162,9 +164,113 @@ func (a App) treeStatus(m domain.Manifest, name string, p *domain.Project, dir s
 	for _, e := range events {
 		r.Add(e)
 	}
-	site := driftSite{path: path, project: name, here: here, common: m.Common, settings: p.Settings}
-	for _, c := range rc.Drift {
-		r.Add(site.event(c))
+	flag, drop := "", "drop all drift here with nerve sync --here"
+	if !here {
+		flag, drop = "--project "+name, "drop all its drift by running nerve sync --here in it"
+	}
+	for _, d := range rc.Drift {
+		r.Add(driftEvent(d, file, flag, drop))
 	}
 	return nil
+}
+
+// userStatus says how the user's settings file stands: what waits for a
+// sync, and its drift. It says nothing of a file the Brain never gave any.
+func (a App) userStatus(m domain.Manifest, r Reporter) error {
+	st, err := a.Machine.UserState()
+	unreadable := errors.Is(err, ErrUnreadable)
+	if err != nil && !unreadable {
+		return err
+	}
+	want := domain.UserWant(m, a.Brain.Root())
+	if !unreadable && want == nil && st.Settings == nil {
+		return nil
+	}
+	path, perr := a.userFile()
+	if perr != nil {
+		r.Add(Event{Kind: EvProblem, Detail: perr.Error()})
+		return nil
+	}
+	if unreadable {
+		// What nerve wrote there is unknown until a sync starts the state
+		// again.
+		r.Add(Event{Kind: EvUser, Path: path, Detail: "state unknown until nerve sync"})
+		r.Add(Event{Kind: EvProblem, Detail: err.Error() + ": nerve sync replaces it"})
+		return nil
+	}
+	rc, err := a.reconcile(path, want, st)
+	if err != nil {
+		r.Add(Event{Kind: EvProblem, Detail: err.Error()})
+		return nil
+	}
+	e := Event{Kind: EvUser, Path: path, Detail: "in step with the Brain"}
+	if n := len(rc.Changes); n > 0 {
+		e.Detail, e.Fix = waiting(n), "nerve sync"
+		if st.Settings == nil {
+			e.Detail = "never synced; " + e.Detail
+		}
+	}
+	r.Add(e)
+	for _, d := range rc.Drift {
+		r.Add(driftEvent(d, path, "--user", "drop all its drift with nerve sync"))
+	}
+	return nil
+}
+
+// waiting says how many changes wait for a sync.
+func waiting(n int) string {
+	if n == 1 {
+		return "1 change waits"
+	}
+	return fmt.Sprintf("%d changes wait", n)
+}
+
+// driftEvent reports drift d in the settings file at path, with the
+// command that keeps the change in the Brain, where one does, and drop, the
+// one that drops it. flag is what a setting command takes to act there:
+// "", "--project <name>" or "--user".
+func driftEvent(d domain.Drift, path, flag, drop string) Event {
+	key := domain.Dotted(d.Leaf)
+	e := Event{Kind: EvDrift, Path: path, Key: key, Local: d.File, Brain: d.Brain, Fix: drop}
+	if d.Item { // an item the Brain has, gone from here: one only here is personal
+		e.Item = d.Brain
+	}
+	if domain.WrittenByNerve(d.Leaf) { // from a plugin or hook the project lists: no setting keeps it
+		return e
+	}
+	verb, words := "set", []string{key, valueText(d.File)}
+	switch {
+	case d.Item:
+		verb, words = "rm", []string{key + "=" + valueText(d.Brain)}
+	case d.File == "unset":
+		verb, words = "rm", []string{key}
+	}
+	e.Fix = "keep it with " + settingCommand(verb, flag, words) + ", or " + drop
+	return e
+}
+
+// settingCommand is nerve setting verb with flag, then words, each as one
+// shell word, after -- when one starts with -.
+func settingCommand(verb, flag string, words []string) string {
+	cmd := "nerve setting " + verb
+	if flag != "" {
+		cmd += " " + flag
+	}
+	if slices.ContainsFunc(words, func(w string) bool { return strings.HasPrefix(w, "-") }) {
+		cmd += " --"
+	}
+	for _, w := range words {
+		cmd += " " + domain.ShellWord(w)
+	}
+	return cmd
+}
+
+// valueText is a value shown as JSON, as a user writes it on the command
+// line: text that reads back as itself bare, else its JSON.
+func valueText(shown string) string {
+	var s string
+	if json.Unmarshal([]byte(shown), &s) == nil && domain.ParseValue(s) == any(s) {
+		return s
+	}
+	return shown
 }

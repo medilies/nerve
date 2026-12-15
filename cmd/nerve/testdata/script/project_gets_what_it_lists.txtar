@@ -1,5 +1,6 @@
 # A project gets the skills, agents and settings it lists, and git sees
-# none of what nerve wrote.
+# none of what nerve wrote. User settings stay out of it, and a sync of the
+# checkout leaves the user's file alone.
 
 exec nerve init brain
 cd proj
@@ -13,7 +14,8 @@ exec nerve sync --here
 link .claude/skills/go-stack $HOME/brain/skills/go-stack
 link .claude/agents/reviewer.md $HOME/brain/agents/reviewer.md
 link .claude/skills/nerve $NERVE_CACHE/skill/nerve
-grep '"model": "opus"' .claude/settings.local.json
+! grep '"model"' .claude/settings.local.json
+! exists $HOME/.claude/settings.json
 grep '"SessionStart"' .claude/settings.local.json
 grep '"deny": \[\n +"Cron"\n +\]' .claude/settings.local.json
 exec git status --porcelain --untracked-files=all
@@ -23,7 +25,7 @@ exec nerve status
 stdout '^project  app: 1 skill, 1 agent, 1 setting$'
 
 -- brain/brain.json --
-{"common": {"settings": {"model": "opus"}}}
+{"user": {"settings": {"model": "opus"}}}
 -- brain/skills/go-stack/SKILL.md --
 ---
 name: go-stack

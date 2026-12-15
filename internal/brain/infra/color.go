@@ -22,12 +22,12 @@ const (
 // labels colors the label that starts an event's line.
 var labels = map[string]string{
 	app.EvLinked: made, app.EvWrote: made, app.EvAdded: made, app.EvPushed: made,
-	app.EvBrainSynced: made, app.EvSynced: made, app.EvPinned: made, app.EvOK: made, app.EvAllowed: made,
+	app.EvBrainSynced: made, app.EvSynced: made, app.EvUserSynced: made, app.EvPinned: made, app.EvOK: made, app.EvAllowed: made,
 	app.EvRemoved: takeOut, app.EvDropped: takeOut, app.EvCleaned: takeOut, app.EvDisallowed: takeOut,
 	app.EvDrift: look, app.EvPersonal: look,
 	app.EvUnlisted: look, app.EvBrainSkipped: look, app.EvChanged: look, app.EvNote: look,
 	app.EvProblem: wrong,
-	app.EvBrain:   info, app.EvProject: info, app.EvCheckout: info, app.EvItem: info, app.EvTip: info,
+	app.EvBrain:   info, app.EvProject: info, app.EvCheckout: info, app.EvUser: info, app.EvItem: info, app.EvTip: info,
 }
 
 // Colors says whether to color text written to f: a terminal, unless
@@ -50,7 +50,7 @@ func paintEvent(e app.Event, line string) string {
 	case e.Kind == app.EvChanged && e.Detail != "":
 		first, diff, _ := strings.Cut(line, "\n")
 		return paintLabel(look, first) + "\n" + paintDiff(diff)
-	case e.Kind == app.EvUpToDate, e.Kind == app.EvAlreadyThere, e.Kind == app.EvSame:
+	case e.Kind == app.EvUpToDate, e.Kind == app.EvUserUpToDate, e.Kind == app.EvAlreadyThere, e.Kind == app.EvSame:
 		return paint(idle, line)
 	case e.Kind == app.EvUsage:
 		return PaintCommands(line)

@@ -103,6 +103,13 @@ type Machine interface {
 	// States reads every state it can, and says whether some could not be
 	// read.
 	States() (states []domain.TreeState, unreadable bool, err error)
+	// UserState is what nerve last did to the user's settings file; an
+	// error wrapping ErrUnreadable when its file cannot be read.
+	UserState() (domain.FileState, error)
+	SaveUserState(domain.FileState) error
+	// UserSettingsPath is where the user's own Claude Code settings file
+	// is: ~/.claude/settings.json, whatever other config folder they use.
+	UserSettingsPath() (string, error)
 }
 
 // ErrRemoteMoved is a push the remote refused because it moved since the
