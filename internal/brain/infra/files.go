@@ -17,6 +17,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -276,6 +277,10 @@ func shortenHome(path string) string {
 // run for long.
 const gitTimeout = 2 * time.Minute
 
+// attemptTimeout bounds how long an attempt of a git command that talks to
+// a remote waits for the remote's first answer.
+var attemptTimeout = 15 * time.Second
+
 // repoEnv are the variables that point git at one repo, as a git hook sets
 // them; nerve names each repo by its folder instead.
 var repoEnv = []string{
@@ -310,41 +315,133 @@ func exitCode(err error) int {
 // git runs git in dir, and returns what it printed, even when it fails. It
 // never asks for a password: it has no terminal or display, and runs no
 // askpass helper, nor ssh's, so a remote that needs one fails. The user's own ssh command is kept. It
-// stops after gitTimeout.
+// stops after gitTimeout, as gitWithin does.
 func git(dir string, args ...string) (string, error) { return gitWithin(gitTimeout, dir, args...) }
 
-// gitWithin runs git as git does, stopping after timeout. It takes no
-// optional lock, so a git status never writes the index under the user's
-// own git commands.
+// remoteCommands are the git commands that talk to a remote.
+var remoteCommands = []string{"fetch", "push", "ls-remote"}
+
+// errNoAnswer is a git command stopped at its bound.
+var errNoAnswer = errors.New("no answer")
+
+// gitWithin runs git as git does, stopping after timeout. A command that
+// talks to a remote gets up to three attempts within it, since a network
+// may drop one connection and take the next: git cannot bound a connect
+// itself. The first two stop when the remote has not answered within
+// attemptTimeout; once it answers, an attempt may take what is left. Trying
+// again is safe: an attempt with no answer sent nothing.
 func gitWithin(timeout time.Duration, dir string, args ...string) (string, error) {
+	name := subcommand(args)
+	if !slices.Contains(remoteCommands, name) {
+		out, _, err := gitOnce(timeout, 0, dir, args...)
+		if errors.Is(err, errNoAnswer) {
+			return out, fmt.Errorf("git %s: no answer after %s", name, timeout)
+		}
+		return out, err
+	}
+	deadline := time.Now().Add(timeout)
+	for attempts := 1; ; attempts++ {
+		left := time.Until(deadline)
+		answerWithin := attemptTimeout
+		if attempts == 3 || answerWithin >= left {
+			answerWithin = 0
+		}
+		out, answered, err := gitOnce(left, answerWithin, dir, args...)
+		switch {
+		case !errors.Is(err, errNoAnswer):
+			return out, err
+		case answered:
+			return out, fmt.Errorf("git %s: not done after %s", name, timeout)
+		case answerWithin == 0:
+			noun := "attempts"
+			if attempts == 1 {
+				noun = "attempt"
+			}
+			return out, fmt.Errorf("git %s: no answer from the remote in %s, over %d %s", name, timeout, attempts, noun)
+		}
+	}
+}
+
+// gitOnce runs git once, stopping with errNoAnswer after timeout, or after
+// answerWithin when it is not zero and no remote has answered by then. A
+// remote has answered once git traces its first packet, which over HTTPS and
+// ssh is the remote's. Over git:// it is git's own request, so an attempt
+// there is never tried again, and takes the whole budget. gitOnce takes no
+// optional lock, so a git status never writes the index under the user's own
+// git commands.
+func gitOnce(timeout, answerWithin time.Duration, dir string, args ...string) (out string, answered bool, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "core.askPass="}, args...)...)
 	cmd.Dir = dir
+	// The user's traces go too: one aimed at fd 3 would look like the
+	// remote's first answer, and one aimed at stderr would end up in nerve's
+	// messages. The GIT_TRACE2 variables set to 0 also turn off a git
+	// config's trace2 targets.
 	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool {
 		name, _, _ := strings.Cut(kv, "=")
-		return slices.Contains(repoEnv, name) || slices.Contains(askEnv, name)
-	}), "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0", "SSH_ASKPASS_REQUIRE=never", "GCM_INTERACTIVE=never")
+		return slices.Contains(repoEnv, name) || slices.Contains(askEnv, name) || strings.HasPrefix(name, "GIT_TRACE")
+	}), "GIT_TERMINAL_PROMPT=0", "GIT_OPTIONAL_LOCKS=0", "SSH_ASKPASS_REQUIRE=never", "GCM_INTERACTIVE=never",
+		"GIT_TRACE2=0", "GIT_TRACE2_EVENT=0", "GIT_TRACE2_PERF=0")
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) } // ssh too
 	cmd.WaitDelay = time.Second
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	if err := cmd.Run(); err != nil {
+	var heard atomic.Bool
+	var trace *os.File
+	if slices.Contains(remoteCommands, subcommand(args)) {
+		r, w, err := os.Pipe()
+		if err != nil {
+			return "", false, err
+		}
+		defer func() { _ = r.Close() }()
+		trace = w
+		cmd.ExtraFiles = []*os.File{w} // fd 3
+		cmd.Env = append(cmd.Env, "GIT_TRACE_PACKET=3")
+		go func() {
+			buf := make([]byte, 32<<10)
+			for {
+				n, err := r.Read(buf)
+				if n > 0 {
+					heard.Store(true)
+				}
+				if err != nil {
+					return
+				}
+			}
+		}()
+		if answerWithin > 0 {
+			t := time.AfterFunc(answerWithin, func() {
+				if !heard.Load() {
+					cancel()
+				}
+			})
+			defer t.Stop()
+		}
+	}
+	err = cmd.Start()
+	if trace != nil {
+		_ = trace.Close() // git holds its own copy
+	}
+	if err == nil {
+		err = cmd.Wait()
+	}
+	if err != nil {
 		if ctx.Err() != nil {
-			return stdout.String(), fmt.Errorf("git %s: no answer after %s", subcommand(args), timeout)
+			return stdout.String(), heard.Load(), errNoAnswer
 		}
 		var exit *exec.ExitError
 		if !errors.As(err, &exit) {
-			return stdout.String(), err
+			return stdout.String(), false, err
 		}
 		msg := strings.TrimSpace(stderr.String())
 		if msg == "" {
 			msg = fmt.Sprintf("git %s: %v", subcommand(args), err)
 		}
-		return stdout.String(), &gitError{code: exit.ExitCode(), msg: msg}
+		return stdout.String(), false, &gitError{code: exit.ExitCode(), msg: msg}
 	}
-	return stdout.String(), nil
+	return stdout.String(), false, nil
 }
 
 // subcommand is the git command args run, past the -c options before it.

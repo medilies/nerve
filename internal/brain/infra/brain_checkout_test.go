@@ -190,7 +190,7 @@ func TestBrainSyncGivesUpOnARemoteThatDoesNotAnswer(t *testing.T) {
 
 	err := NewBrainCheckout(e.path("brain")).Sync(true, &r)
 
-	if err != nil || r.String() != "no sync  the Brain at "+e.path("brain")+": could not fetch: git fetch: no answer after 1s" {
+	if err != nil || r.String() != "no sync  the Brain at "+e.path("brain")+": could not fetch: git fetch: no answer from the remote in 1s, over 1 attempt" {
 		t.Errorf("got %v, events: %s", err, r)
 	}
 }
