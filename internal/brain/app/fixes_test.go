@@ -63,7 +63,7 @@ func TestDriftEndsWithTheCommandsThatKeepOrDropIt(t *testing.T) {
 		want  string
 	}{
 		{"a value changed", func(s map[string]any) { s["model"] = "sonnet" },
-			`model is "sonnet" here, "opus" in the Brain: left as is: keep it with nerve setting set model sonnet, or drop all drift here with nerve sync --here -f`},
+			`model is "sonnet" here, "opus" in the Brain: keep it with nerve setting set model sonnet, or drop all drift here with nerve sync --here`},
 		{"a value that reads as JSON", func(s map[string]any) { s["model"] = "true" },
 			`keep it with nerve setting set model '"true"', or`},
 		{"a key removed", func(s map[string]any) { delete(s, "model") },
@@ -77,8 +77,9 @@ func TestDriftEndsWithTheCommandsThatKeepOrDropIt(t *testing.T) {
 		e.listed("app", "/w/app").Settings = map[string]any{"model": "opus", "permissions": map[string]any{"allow": []any{"Read"}}}
 		e.must(e.sync("/w/app", app.SyncOptions{}))
 		c.drift(e.trees.settings["/w/app/.claude/settings.local.json"])
+		r := &recorder{}
 
-		r, _ := e.sync("/w/app", app.SyncOptions{Here: true})
+		e.must(r, e.app.Status(target("/w/app"), r))
 
 		if !strings.Contains(r.String(), c.want) {
 			t.Errorf("%s: events lack %q:\n%s", c.name, c.want, r)
@@ -105,8 +106,9 @@ func TestDriftOfWhatCommonGivesIsKeptInEveryProject(t *testing.T) {
 		e.listed("app", "/w/app").Settings = c.project
 		e.must(e.sync("/w/app", app.SyncOptions{}))
 		c.drift(e.settings("/w/app"))
+		r := &recorder{}
 
-		r := e.must(e.sync("/w/app", app.SyncOptions{Here: true}))
+		e.must(r, e.app.Status(target("/w/app"), r))
 
 		if !strings.Contains(r.String(), c.want) {
 			t.Errorf("%s: events lack %q:\n%s", c.name, c.want, r)
@@ -120,10 +122,11 @@ func TestDriftInAnotherCheckoutNamesItsProject(t *testing.T) {
 	e.listed("other", "/w/other").Settings = map[string]any{"model": "opus"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	e.settings("/w/other")["model"] = "sonnet"
+	r := &recorder{}
 
-	r := e.must(e.sync("/w/app", app.SyncOptions{}))
+	e.must(r, e.app.Status(app.ProjectRef{Dir: "/w/app", Project: "other"}, r))
 
-	contains(t, r, "keep it with nerve setting set --project other model sonnet, or drop all its drift by running nerve sync --here -f in it")
+	contains(t, r, "keep it with nerve setting set --project other model sonnet, or drop all its drift by running nerve sync --here in it")
 }
 
 func TestDriftOfWhatNerveWritesForAPluginOffersTheDropOnly(t *testing.T) {
@@ -131,10 +134,11 @@ func TestDriftOfWhatNerveWritesForAPluginOffersTheDropOnly(t *testing.T) {
 	e.listed("app", "/w/app").Plugins = []string{"x@y"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	e.settings("/w/app")["enabledPlugins"] = map[string]any{"x@y": false}
+	r := &recorder{}
 
-	r := e.must(e.sync("/w/app", app.SyncOptions{Here: true}))
+	e.must(r, e.app.Status(target("/w/app"), r))
 
-	contains(t, r, `enabledPlugins.x@y is false here, true in the Brain: left as is: drop all drift here with nerve sync --here -f`)
+	contains(t, r, `enabledPlugins.x@y is false here, true in the Brain: drop all drift here with nerve sync --here`)
 	if strings.Contains(r.String(), "keep it") {
 		t.Errorf("a keep fix for a plugin's setting:\n%s", r)
 	}

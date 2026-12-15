@@ -53,9 +53,9 @@ A command that acts on one project, such as `skill add` or `setting set`, acts o
 | Command | Use |
 | --- | --- |
 | `nerve status` | Where things stand: what waits for a sync, the team's own, drift. |
-| `nerve sync --here` | Make the Brain its remote's, then carry it to this project. It refuses to drop Brain work not pushed; `-f` drops it, and overwrites drift: ask first. `nerve sync` does every checkout on the machine. |
+| `nerve sync --here` | Make the Brain its remote's, then carry it to this project, over its drift. It refuses to drop Brain work not pushed; `-f` drops it: ask first. `nerve sync` does every checkout on the machine. |
 | `nerve push [<message>]` | Commit everything in the Brain, such as a new own skill, then push it. With no message, nerve writes one. When the remote has commits too, it refuses; `-f` overwrites the remote's: ask first. |
-| `nerve project add [<name>]` | List this checkout, a worktree included, as a project named after its repo or `<name>`, then sync it. Settings it already has stay: as personal settings, or as drift where the Brain sets them otherwise. |
+| `nerve project add [<name>]` | List this checkout, a worktree included, as a project named after its repo or `<name>`, then sync it. Settings it already has stay as personal settings, but where the Brain sets them, the Brain's values replace them. |
 | `nerve project ls` | The Brain's projects, and their checkouts on this machine. |
 | `nerve project rm <name>` | Clean its checkouts here, and drop it from the Brain. Its overlay stays. Ask first. |
 | `nerve skill add\|rm <name>...`, `agent …`, `hook …`, `plugin add\|rm <plugin>@<marketplace>...` | Change what the project lists, several names of one kind in one push, then sync this checkout. `rm --all` takes them out of every project. |
@@ -70,7 +70,7 @@ When a command that changes `brain.json` refuses, it changes nothing, and its er
 
 ## Reading what nerve prints
 
-- **`drift`**: a setting the Brain sets, changed here, and left as is. It never fails a command. Ask: keep it (the command the line names), for every project where that is not already what the command does (with `--common`), or drop it. `nerve sync --here -f` drops all of this checkout's drift; setting the key again, even to the Brain's value, drops its drift alone.
+- **`drift`**: a setting the Brain sets, changed here. The next sync overwrites it, and so does any command that syncs this checkout, such as `skill add`. It never fails a command. Before running one that syncs, ask: keep it (the command the line names), for every project where that is not already what the command does (with `--common`), or let the sync drop it.
 - **`personal`**: a setting the Brain does not set, such as an approval. nerve keeps it. Offer to share it only when it looks useful elsewhere.
 - **`problem`**: propose a fix for each.
 - **`note`**: worth knowing, but not wrong. Offer the command it names.

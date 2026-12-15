@@ -1,7 +1,7 @@
-# A setting the Brain sets, changed outside it, is drift: a sync leaves it
-# and reports it, without failing, until it is moved into the Brain or
-# overwritten with -f. One the Brain does not set, such as an approval, is
-# personal: kept, and reported once, even by -f.
+# A setting the Brain sets, changed outside it, is drift: status reports it
+# with the commands that keep or drop it, and the next sync overwrites it,
+# saying what it was. One the Brain does not set, such as an approval, is
+# personal: kept, and reported once.
 
 exec nerve init brain
 cd proj
@@ -13,34 +13,29 @@ exec nerve setting add permissions.allow Read
 replace .claude/settings.local.json '"model": "opus"' '"model": "sonnet"'
 replace .claude/settings.local.json '"Read"' '"Read", "Bash(make)"'
 
+exec nerve status
+stdout '^drift    .*/proj/.claude/settings.local.json: model is "sonnet" here, "opus" in the Brain: keep it with nerve setting set model sonnet, or drop all drift here with nerve sync --here$'
+grep '"model": "sonnet"' .claude/settings.local.json
+
 exec nerve sync --here
 ! stderr .
-stdout '^drift    .*/proj/.claude/settings.local.json: model is "sonnet" here, "opus" in the Brain: left as is: keep it with nerve setting set model sonnet, or drop all drift here with nerve sync --here -f$'
+stdout '^set      .*/proj/.claude/settings.local.json: model = "opus" \(was "sonnet"\)$'
 stdout '^personal .*/proj/.claude/settings.local.json: permissions.allow has "Bash\(make\)": kept, the Brain does not set it$'
-
-# The change syncs this checkout, which still drifts on model.
-exec nerve setting add permissions.allow 'Bash(make)'
-stdout '^drift    .*/proj/.claude/settings.local.json: model is "sonnet" here, "opus" in the Brain: left as is: keep it with nerve setting set model sonnet, or drop all drift here with nerve sync --here -f$'
-! stdout '^personal'
-
-# A setting a command names is written here, its drift dropped.
-replace .claude/settings.local.json '"effortLevel": "high"' '"effortLevel": "low"'
-exec nerve setting set model haiku
-grep '"model": "haiku"' .claude/settings.local.json
-grep '"effortLevel": "low"' .claude/settings.local.json
-stdout '^drift    .*: effortLevel is "low" here, "high" in the Brain'
-exec nerve setting set model opus
-
-exec nerve sync --here -f
+! stdout '^drift'
 grep '"model": "opus"' .claude/settings.local.json
 grep '"Bash\(make\)"' .claude/settings.local.json
 
-# A full sync -f overwrites drift in every checkout, and keeps what is
+# A command that syncs this checkout overwrites its drift too.
+replace .claude/settings.local.json '"effortLevel": "high"' '"effortLevel": "low"'
+exec nerve setting set model haiku
+stdout '^set      .*: effortLevel = "high" \(was "low"\)$'
+grep '"model": "haiku"' .claude/settings.local.json
+grep '"effortLevel": "high"' .claude/settings.local.json
+
+# A full sync overwrites drift in every checkout, and keeps what is
 # personal.
-replace .claude/settings.local.json '"model": "opus"' '"model": "haiku"'
+replace .claude/settings.local.json '"model": "haiku"' '"model": "sonnet"'
 replace .claude/settings.local.json '"Read"' '"Read", "Bash(mine)"'
 exec nerve sync
-stdout '^drift    .*: model is "haiku" here, "opus" in the Brain: left as is: keep it with nerve setting set model haiku, or drop all drift here with nerve sync --here -f$'
-exec nerve sync -f
-grep '"model": "opus"' .claude/settings.local.json
+grep '"model": "haiku"' .claude/settings.local.json
 grep '"Bash\(mine\)"' .claude/settings.local.json

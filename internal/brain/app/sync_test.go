@@ -95,7 +95,7 @@ func TestSyncRefusesATreeWhoseSettingsGitSeesOrShares(t *testing.T) {
 	}
 }
 
-func TestSyncKeepsDriftAndReportsItWithoutFailing(t *testing.T) {
+func TestSyncOverwritesDriftAndSaysWhatItWas(t *testing.T) {
 	e := newEnv(t)
 	p := e.listed("app", "/w/app")
 	p.Settings = map[string]any{"model": "opus"}
@@ -104,28 +104,13 @@ func TestSyncKeepsDriftAndReportsItWithoutFailing(t *testing.T) {
 
 	r := e.must(e.sync("/w/app", app.SyncOptions{}))
 
-	contains(t, r, `drift    /w/app/.claude/settings.local.json: model is "sonnet" here, "opus" in the Brain: left as is`)
-	if e.settings("/w/app")["model"] != "sonnet" {
-		t.Errorf("drift was overwritten")
-	}
-	e.must(e.sync("/w/app", app.SyncOptions{Force: true}))
+	contains(t, r, `set      /w/app/.claude/settings.local.json: model = "opus" (was "sonnet")`)
 	if e.settings("/w/app")["model"] != "opus" {
-		t.Errorf("-f kept the drift")
+		t.Errorf("drift was kept")
 	}
-}
-
-func TestSyncSaysDriftFromTheOverlayIsTheOverlays(t *testing.T) {
-	e := newEnv(t)
-	e.listed("app", "/w/app")
-	e.machine.overlays["app"] = map[string]any{"env": map[string]any{"FOO": "bar"}, "permissions": map[string]any{"allow": []any{"Bash(deploy)"}}}
-	e.must(e.sync("/w/app", app.SyncOptions{}))
-	e.trees.settings["/w/app/.claude/settings.local.json"]["env"] = map[string]any{"FOO": "baz"}
-	e.trees.settings["/w/app/.claude/settings.local.json"]["permissions"] = map[string]any{"allow": []any{}}
-
-	r := e.must(e.sync("/w/app", app.SyncOptions{}))
-
-	contains(t, r, `drift    /w/app/.claude/settings.local.json: env.FOO is "baz" here, "bar" in the local overlay: left as is`,
-		`drift    /w/app/.claude/settings.local.json: permissions.allow lacks "Bash(deploy)" here, which the local overlay has: left as is`)
+	if strings.Contains(r.String(), "drift") {
+		t.Errorf("sync reports drift it overwrote:\n%s", r)
+	}
 }
 
 func TestSyncRemovesWhatLeftTheProject(t *testing.T) {
@@ -952,7 +937,7 @@ func TestSyncDropsTheStateOfAGoneCheckoutOnlyOnceItIsUnlisted(t *testing.T) {
 	}
 }
 
-func TestSyncOfEveryCheckoutReportsTheDriftOfEach(t *testing.T) {
+func TestSyncOfEveryCheckoutOverwritesTheDriftOfEach(t *testing.T) {
 	e := newEnv(t)
 	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
 	e.listedWorktree("/w/app2", "/w/app")
@@ -961,7 +946,7 @@ func TestSyncOfEveryCheckoutReportsTheDriftOfEach(t *testing.T) {
 
 	r := e.must(e.sync("/w", app.SyncOptions{}))
 
-	contains(t, r, `drift    /w/app2/.claude/settings.local.json: model is "haiku" here, "opus" in the Brain: left as is`, "app is up to date at aaaaaaa in /w/app")
+	contains(t, r, `set      /w/app2/.claude/settings.local.json: model = "opus" (was "haiku")`, "app is up to date at aaaaaaa in /w/app")
 }
 
 func TestSyncOfAMovedCheckoutTakesOutTheLinksItsNewProjectDoesNotList(t *testing.T) {

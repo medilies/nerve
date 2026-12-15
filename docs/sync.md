@@ -17,8 +17,7 @@ one command:
     would refuse it.
   - They sync it even when they change nothing, such as an item listed
     already, so a checkout behind the Brain catches up.
-  - The setting they name, or a plugin's, is written there even where
-    it drifts. Other drift stays.
+  - Like any sync, they overwrite its drift.
 - `add` and `rm` take several names of one kind, in one push. If one
   name is refused, they change nothing.
 - At each session start, the [session report](#the-session-report) says
@@ -62,7 +61,8 @@ one command:
   project's, then its plugins (`enabledPlugins`), hooks and the session
   report's hook, then the local overlay. Objects merge key by key,
   arrays are joined without repeats, and anything else in a later layer
-  wins. Personal settings stay, as [below](#personal-settings). nerve
+  wins. It writes them over [drift](#drift), and keeps personal
+  settings, as [below](#personal-settings). nerve
   writes the file in its own form: keys sorted, and numbers as JSON
   writes them. A file nerve makes is readable by you only, since the
   overlay may hold secrets.
@@ -128,29 +128,26 @@ resolves it.
 A setting the Brain does not set, and nerve never wrote, is personal:
 one the checkout had before nerve, say, or an approval Claude Code
 adds to `permissions.allow`. nerve keeps it, reports it the first time
-it sees it, and never removes it while the Brain does not set it, `-f`
-and `project rm` included. Once the Brain sets the key, it is the
-Brain's, as below. To share it, move it into the Brain with `nerve setting set`
+it sees it, and never removes it while the Brain does not set it,
+`project rm` included. Once the Brain sets the key, the Brain's value
+replaces it. To share it, move it into the Brain with `nerve setting set`
 or `nerve setting add`.
 
-A setting the checkout had before nerve first wrote its file, that the
-Brain sets the same, is the Brain's from then on, but `project rm`
-leaves it while it holds that value. A checkout that moved holds
-nerve's links: there, every setting as the Brain sets it is nerve's. So
-is a checkout whose state nerve cannot read: sync reports it, and starts
-the state again.
+A setting the Brain sets is nerve's once nerve writes it, even where the
+checkout held the same value before.
 
 ## Drift
 
-A setting nerve wrote or the Brain sets, changed in the checkout
-since nerve last wrote it, by `/model` or `/config` say, that the Brain
-disagrees with, is drift. nerve leaves it as it is, writes the rest,
-and reports it at every sync and session start, naming each value here
-and in the Brain. Drift never fails a command.
+A setting the Brain sets, changed in the checkout since nerve last
+wrote it, by `/model` or `/config` say, is drift. `nerve status` and the
+session report name each value here and in the Brain. The next sync
+overwrites it, and reports the value it had. So does a command that
+syncs the checkout, such as `nerve skill add`. Drift never fails a
+command.
 
 A list is taken item by item: an item of the Brain's removed in the
-checkout is drift of that one item, and the Brain's other changes to
-the list still arrive.
+checkout is drift of that one item, and is put back. Items the Brain
+does not set stay.
 
 An empty object, such as `"permissions": {}`, holds no setting, so it
 never drifts. A key the project holds as a value, and the Brain as an
@@ -168,16 +165,14 @@ Each drift line ends with the commands that resolve it:
     of every project.
   - For a setting nerve writes for a plugin or hook, there is none: keep
     the change with `nerve plugin rm` or `nerve hook rm`, or drop it.
-- Overwrite all the checkout's drift with `nerve sync --here -f`, run in
-  it, or every checkout's with `nerve sync -f`. Personal settings stay.
-- Setting a key again overwrites its drift in the checkout here, even
-  to the value the Brain holds already.
+- Drop it, with all the checkout's drift, with `nerve sync --here`, run
+  in it, or every checkout's with `nerve sync`.
 
 ## What leaves the Brain leaves the project
 
 - A setting, skill or agent taken out of a project, or out of every
   project with `rm --all`, is removed from each checkout at its next
-  sync. A key changed there since is drift, and kept.
+  sync. A key changed there since stays, as a personal setting.
 - Only `skill rm` and `agent rm` take a skill or agent out of a
   project. A link that is gone, as after `git clean -x`, is made again
   at the next sync, and so is a settings file that is gone.

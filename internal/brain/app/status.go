@@ -145,7 +145,7 @@ func (a App) treeStatus(m domain.Manifest, name string, p *domain.Project, dir s
 	if err != nil {
 		return err
 	}
-	rc := domain.Reconcile(current, st.Settings, domain.Want(m, p, cmd, overlay, a.Brain.Root()), false)
+	rc := domain.Reconcile(current, st.Settings, domain.Want(m, p, cmd, overlay, a.Brain.Root()))
 	pending += len(rc.Changes)
 	e := Event{Kind: EvCheckout, Path: dir, Project: name, Detail: syncState(st, a.Brain.Head())}
 	switch {

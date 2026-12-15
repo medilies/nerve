@@ -1,6 +1,6 @@
 # Drift never fails a command
 
-Status: accepted, 2026-11-22. Amends [ADR 0014](0014-listing-commands-sync-here.md), whose listing commands exited 1 on drift.
+Status: accepted, 2026-11-22. Amends [ADR 0014](0014-listing-commands-sync-here.md), whose listing commands exited 1 on drift. "What a command names wins here" superseded by [ADR 0018](0018-sync-overwrites-drift.md): a sync overwrites all drift.
 
 ## Context
 

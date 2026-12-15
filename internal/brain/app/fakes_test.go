@@ -273,7 +273,7 @@ func copyState(st domain.TreeState) domain.TreeState {
 	for k, v := range st.Links {
 		links[k] = v
 	}
-	st.Links, st.Settings, st.Before = links, copySettings(st.Settings), copySettings(st.Before)
+	st.Links, st.Settings = links, copySettings(st.Settings)
 	return st
 }
 

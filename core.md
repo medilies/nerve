@@ -26,7 +26,7 @@ Everything it does is explicit and returns understandable output
 - push from a project overrides the brain
 - sync override the project with what is on the brain
 - update looks for latest third party skill hashes and updates them in current project and the brain
-- All conflict fails and return a failure message with diff
+- A conflict in the brain fails and returns a failure message with diff
 - -f ignores conflicts
 - empty settings or folders are not deleted when left empty
 - remote and local brain json always sync

@@ -54,7 +54,7 @@ The commit at the end of a source's default branch, where `nerve update` moves i
 _Avoid_: head, latest
 
 **Project**:
-An entry in a Brain naming what one codebase gets from it; nothing reaches a project it does not list.
+An entry in a Brain naming what one codebase gets from it; beyond user settings, nothing reaches a project it does not list.
 _Avoid_: repo, workspace
 
 **Checkout**:
@@ -65,7 +65,7 @@ _Avoid_: clone, path
 The Brain's own working tree on one machine, named in the machine file; sync makes it equal to its remote, and push sends it there; not a project's checkout.
 
 **Manifest**:
-`brain.json` at the top of a Brain: its sources, hooks, allowed settings, common settings, and each project's entry.
+`brain.json` at the top of a Brain: its sources, hooks, allowed settings, user settings, and each project's entry.
 _Avoid_: config
 
 **Machine file**:
@@ -73,7 +73,7 @@ _Avoid_: config
 _Avoid_: config, settings
 
 **Sync**:
-Bringing the remote to this machine: the Brain checkout made equal to its remote, then carried into each listed checkout; it drops the Brain's work not pushed only with `-f`.
+Bringing the remote to this machine: the Brain checkout made equal to its remote, then carried into the user's settings and each listed checkout, drift overwritten; it drops the Brain's work not pushed only with `-f`.
 _Avoid_: pull, install
 
 **Push**:
@@ -93,19 +93,23 @@ _Avoid_: upgrade, bump
 _Avoid_: preview
 
 **State**:
-What nerve last did to one checkout: its links, the settings it wrote, and what the file held before; kept in nerve's config folder, never in the project.
+What nerve last wrote on this machine: each checkout's links and settings, and the user's settings; kept in nerve's config folder, never in the project.
 _Avoid_: cache, lock
 
 **Exclude block**:
 The marked lines nerve keeps in a repo's `info/exclude`, which hide its links from git.
 _Avoid_: gitignore
 
-**Common settings**:
-Settings every listed project gets; the only thing a Brain gives to more than one project at once.
-_Avoid_: base, defaults, global
+**User settings**:
+Settings a Brain gives its user on each machine, written to their own Claude Code settings file and not to a project's; the only thing a Brain carries outside a listed project.
+_Avoid_: common settings, global settings, defaults, base
+
+**Project settings**:
+Settings a Brain gives one project, written to its checkouts and nowhere else; nerve never merges them with user settings.
+_Avoid_: local settings, overrides
 
 **Allowed setting**:
-A settings key a Brain may hold: one nerve allows on its own, or one the Brain's `allowedSettings` adds; any other stays in a local overlay.
+A settings key a Brain may hold, as a user setting or a project's: one nerve allows on its own, or one the Brain's `allowedSettings` adds; nerve refuses any other.
 _Avoid_: whitelist, safe setting
 
 **Misfit**:
@@ -113,21 +117,17 @@ A value of a setting nerve allows that Claude Code would refuse there, such as t
 _Avoid_: invalid setting, wrong type
 
 **Session report**:
-The session-start hook in every listed project: it says how the project stands against the Brain, its drift and problems, and changes nothing.
+The session-start hook in every listed project: it says how the project and the user's settings stand against the Brain, their drift and problems, and changes nothing.
 _Avoid_: autosync, auto-update
 
 **Report**:
 What a command says it did and found, one event at a time: links made or removed, settings set or revoked, drift, problems; the session report shows it to the user as one message.
 _Avoid_: log, output
 
-**Local overlay**:
-A project's settings kept on one machine and never in the Brain: those the Brain does not allow.
-_Avoid_: secrets file, private settings
-
 **Drift**:
-A setting, or one item of a list, that nerve wrote or the Brain sets, changed in a project since nerve last wrote it, and that the Brain disagrees with; nerve leaves it as is, reports it, and overwrites it only with `-f`, or when a command names it.
-_Avoid_: out of sync, divergence
+A setting, or one item of a list, that the Brain sets and that its file holds otherwise than nerve last wrote it; nerve reports it, and the next sync overwrites it.
+_Avoid_: out of sync, divergence, conflict
 
 **Personal setting**:
-A setting, or one item of a list, in a project's file that the Brain does not set and nerve never wrote, such as one the project had before nerve or an approval Claude Code added; nerve keeps it and reports it once.
-_Avoid_: drift, unmanaged setting
+A setting, or one item of a list, in a project's file or the user's that the Brain does not set and nerve never wrote, such as an approval Claude Code added or a key the Brain does not allow; nerve keeps it and reports it once.
+_Avoid_: drift, unmanaged setting, local overlay

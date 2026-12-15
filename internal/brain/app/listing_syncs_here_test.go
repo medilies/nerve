@@ -232,9 +232,9 @@ func TestRemoveSettingOnlyCommonHoldsNamesTheCommandForEveryProject(t *testing.T
 	}
 }
 
-// What a command names wins over drift here: the user said so.
+// A command that syncs here overwrites the drift here, as any sync does.
 
-func TestSetSettingOverwritesItsDriftHereAndLeavesOtherDrift(t *testing.T) {
+func TestSetSettingOverwritesAllDriftHere(t *testing.T) {
 	e := brainEnv(t)
 	e.project("app").Settings = map[string]any{"model": "opus", "effortLevel": "high"}
 	e.must(e.sync("/w/app", app.SyncOptions{Here: true}))
@@ -244,8 +244,8 @@ func TestSetSettingOverwritesItsDriftHereAndLeavesOtherDrift(t *testing.T) {
 
 	e.must(r, e.app.SetSetting(target("/w/app"), "model", "haiku", false, r))
 
-	if got := e.settings("/w/app"); got["model"] != "haiku" || got["effortLevel"] != "low" {
-		t.Errorf("settings here are %v, want model haiku and effortLevel left low", got)
+	if got := e.settings("/w/app"); got["model"] != "haiku" || got["effortLevel"] != "high" {
+		t.Errorf("settings here are %v, want model haiku and effortLevel back to high", got)
 	}
 }
 

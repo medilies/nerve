@@ -16,7 +16,7 @@ func TestAColorReportColorsEachLabelByWhatItMeans(t *testing.T) {
 		{app.Event{Kind: app.EvLinked, Path: "/a", Target: "/b"}, "\x1b[32mlinked\x1b[0m   /a -> /b\n"},
 		{app.Event{Kind: app.EvRemoved, Path: "/a"}, "\x1b[35mremoved\x1b[0m  /a\n"},
 		{app.Event{Kind: app.EvSetting, Path: "/s", Key: "model", Local: "\"opus\"", Brain: "unset"}, "\x1b[35munset\x1b[0m    /s: model (was \"opus\")\n"},
-		{app.Event{Kind: app.EvDrift, Path: "/s", Key: "model", Local: "a", Brain: "b"}, "\x1b[33mdrift\x1b[0m    /s: model is a here, b in the Brain: left as is\n"},
+		{app.Event{Kind: app.EvDrift, Path: "/s", Key: "model", Local: "a", Brain: "b"}, "\x1b[33mdrift\x1b[0m    /s: model is a here, b in the Brain\n"},
 		{app.Event{Kind: app.EvProblem, Path: "/p", Detail: "bad"}, "\x1b[1;31mproblem\x1b[0m  /p: bad\n"},
 		{app.Event{Kind: app.EvProject, Project: "app", Detail: "lists nothing yet"}, "\x1b[36mproject\x1b[0m  app: lists nothing yet\n"},
 		{app.Event{Kind: app.EvUpToDate, Project: "app", Target: "aaaaaaaaaa", Path: "/w"}, "\x1b[2mapp is up to date at aaaaaaa in /w\x1b[0m\n"},

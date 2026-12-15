@@ -16,22 +16,19 @@ import (
 type SyncOptions struct {
 	Dir   string // the working directory
 	Here  bool   // only the checkout around Dir
-	Force bool   // overwrite drift
+	Force bool   // drop the Brain's work not pushed
 
-	brainAsIs bool           // carry the Brain as it is, without making it its remote's
-	named     []domain.Named // the settings a command named, whose drift it overwrites
+	brainAsIs bool // carry the Brain as it is, without making it its remote's
 }
 
 // syncer carries one Brain to checkouts.
 type syncer struct {
 	App
-	m     domain.Manifest
-	r     Reporter
-	self  domain.Skill
-	cmd   string
-	force bool
-	named []domain.Named
-	here  string // the checkout around the working directory, if any
+	m    domain.Manifest
+	r    Reporter
+	self domain.Skill
+	cmd  string
+	here string // the checkout around the working directory, if any
 }
 
 // Sync makes the Brain equal to its remote, then carries it to every
@@ -77,7 +74,7 @@ func (a App) Sync(o SyncOptions, r Reporter) error {
 	if err != nil {
 		return err
 	}
-	s := &syncer{App: a, m: l.m, r: r, self: self, cmd: cmd, force: o.Force, named: o.named, here: here.Path}
+	s := &syncer{App: a, m: l.m, r: r, self: self, cmd: cmd, here: here.Path}
 	checkouts := []domain.Checkout{here}
 	var gone []Event // checkouts unlisted, reported once the machine file is saved
 	if !o.Here {
@@ -270,13 +267,10 @@ func (s *syncer) syncTree(name string, p *domain.Project, dir string) (err error
 		}
 	}()
 	// A tree nerve has no state for, that already holds its links, is a
-	// checkout that moved: what it holds as the Brain wants it is nerve's,
-	// as adopt takes it, so that cleaning it takes that out.
-	fresh := len(st.Links) == 0 && st.Settings == nil
-	moved := false
-	if fresh {
-		// What nerve linked there for a project before, which may list
-		// other items: nerve's, so the links no longer listed go.
+	// checkout that moved: what nerve linked there for a project before,
+	// which may list other items, is nerve's, so the links no longer listed
+	// go.
+	if len(st.Links) == 0 && st.Settings == nil {
 		left, err := s.leftLinks(dir)
 		if err != nil {
 			return err
@@ -284,13 +278,10 @@ func (s *syncer) syncTree(name string, p *domain.Project, dir string) (err error
 		for rel, l := range left {
 			st.Links[rel] = l
 		}
-		moved = len(left) > 0
 	}
-	adopted, err := s.link(dir, links, &st)
-	if err != nil {
+	if err := s.link(dir, links, &st); err != nil {
 		return err
 	}
-	adopted = adopted || moved
 	excluded = true
 	if err := s.exclude(tree, st.Links); err != nil {
 		return err
@@ -300,19 +291,17 @@ func (s *syncer) syncTree(name string, p *domain.Project, dir string) (err error
 		return err
 	}
 	want := domain.Want(s.m, p, s.cmd, overlay, s.Brain.Root())
-	site := driftSite{path: settingsPath(dir), project: name, here: dir == s.here, common: s.m.Common, settings: p.Settings, overlay: overlay}
-	held, err := s.reconcile(site, want, &st, fresh && adopted)
-	if err != nil {
+	path := settingsPath(dir)
+	if err := s.reconcile(path, want, &st); err != nil {
 		return err
 	}
 	st.Commit = s.Brain.Head()
 	if err := save(); err != nil {
 		return err
 	}
-	switch {
-	case c.n > 0:
+	if c.n > 0 {
 		s.r.Add(Event{Kind: EvSynced, Project: name, Path: dir, Target: st.Commit})
-	case !held: // drift, held back, is what it says instead
+	} else {
 		s.r.Add(Event{Kind: EvUpToDate, Project: name, Path: dir, Target: st.Commit})
 	}
 	return nil
@@ -325,7 +314,7 @@ type changes struct {
 }
 
 func (c *changes) Add(e Event) {
-	if e.Kind != EvProblem && e.Kind != EvDrift && e.Kind != EvPersonal {
+	if e.Kind != EvProblem && e.Kind != EvPersonal {
 		c.n++
 	}
 	c.Reporter.Add(e)
@@ -379,29 +368,18 @@ func (a App) exclude(tree domain.Tree, links map[string]domain.Link) error {
 	})
 }
 
-// reconcile writes a settings file as the Brain wants it, except for drift
-// and personal settings, and reports each key it changes or holds back, and
-// each personal setting the first time it sees it. In a checkout that
-// moved, nothing the file holds counts as there before nerve.
-func (s *syncer) reconcile(site driftSite, want map[string]any, st *domain.TreeState, moved bool) (bool, error) {
-	path := site.path
+// reconcile writes a settings file as the Brain wants it, over drift, and
+// keeps personal settings. It reports each key it changes, with the value it
+// had, and each personal setting the first time it sees it.
+func (s *syncer) reconcile(path string, want map[string]any, st *domain.TreeState) error {
 	current, err := s.Trees.ReadSettings(path)
 	if err != nil {
-		return false, err
+		return err
 	}
-	rc := domain.Reconcile(current, st.Settings, want, s.force, s.named...)
-	if st.Settings == nil || current == nil { // nerve's first write to this file
-		st.Before = rc.Before
-		if moved {
-			st.Before = nil
-		}
-	}
-	for _, c := range rc.Drift {
-		s.r.Add(site.event(c))
-	}
+	rc := domain.Reconcile(current, st.Settings, want)
 	if rc.Write {
 		if err := s.Trees.WriteSettings(path, rc.Result); err != nil {
-			return false, err
+			return err
 		}
 	}
 	for _, c := range rc.Changes {
@@ -419,12 +397,13 @@ func (s *syncer) reconcile(site driftSite, want map[string]any, st *domain.TreeS
 		s.r.Add(e)
 	}
 	st.Settings, st.Personal = rc.Next, names
-	return len(rc.Drift) > 0, nil
+	return nil
 }
 
 // driftSite is where settings drift: the settings file of a checkout of
 // project, the one around the working directory or not, and the layers
-// that give the Brain's values.
+// that give the Brain's values. A sync overwrites drift; status reports
+// it.
 type driftSite struct {
 	path, project             string
 	here                      bool
@@ -442,9 +421,9 @@ func (d driftSite) event(c domain.Change) Event {
 	if overlay {
 		e.Detail = "local overlay"
 	}
-	e.Fix = "drop all drift here with nerve sync --here -f"
+	e.Fix = "drop all drift here with nerve sync --here"
 	if !d.here {
-		e.Fix = "drop all its drift by running nerve sync --here -f in it"
+		e.Fix = "drop all its drift by running nerve sync --here in it"
 	}
 	if domain.WrittenByNerve(c.Leaf) { // from a plugin or hook the project lists: no setting keeps it
 		return e
@@ -508,8 +487,8 @@ func (a App) ours(dir, rel string, l domain.Link) bool {
 // already has a skill or agent of that name, it leaves it, skips that item,
 // and says so; a link someone pointed elsewhere is theirs, and left alone. A link that already
 // points where nerve would point it, as one left by a checkout that moved,
-// becomes nerve's. It returns whether it took any link that way.
-func (s *syncer) link(dir string, links []domain.Link, st *domain.TreeState) (adopted bool, err error) {
+// becomes nerve's.
+func (s *syncer) link(dir string, links []domain.Link, st *domain.TreeState) error {
 	ours := func(rel string) bool {
 		l, ok := st.Links[rel]
 		return ok && s.ours(dir, rel, l)
@@ -534,11 +513,9 @@ func (s *syncer) link(dir string, links []domain.Link, st *domain.TreeState) (ad
 		switch {
 		case !same(rel, l):
 			if err := s.Trees.Link(path, l.Target); err != nil {
-				return adopted, err
+				return err
 			}
 			s.r.Add(Event{Kind: EvLinked, Path: path, Target: l.Target})
-		case !ours(rel): // already as nerve would make it: adopted
-			adopted = true
 		}
 		next[rel] = l
 		st.Links[rel] = l // ours from here on, should a later link collide
@@ -549,12 +526,12 @@ func (s *syncer) link(dir string, links []domain.Link, st *domain.TreeState) (ad
 		}
 		path := filepath.Join(dir, rel)
 		if err := s.Trees.Remove(path); err != nil {
-			return adopted, err
+			return err
 		}
 		s.r.Add(Event{Kind: EvRemoved, Path: path})
 	}
 	st.Links = next
-	return adopted, nil
+	return nil
 }
 
 // teamHas is the problem of an item the team has where nerve would link
@@ -632,7 +609,7 @@ func (a App) clean(dir, why string, r Reporter) error {
 			return err
 		}
 		// The file stays, if only as {}: nerve never deletes it.
-		if rest, changed := domain.Strip(current, st.Settings, st.Before); current != nil && changed {
+		if rest, changed := domain.Strip(current, st.Settings); current != nil && changed {
 			if rest == nil {
 				rest = map[string]any{}
 			}

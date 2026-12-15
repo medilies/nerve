@@ -83,14 +83,13 @@ func (a App) reachedHere(ref ProjectRef, every bool) (string, error) {
 }
 
 // syncHere carries the Brain just pushed to the listed checkout around dir,
-// if any, where the settings the command named overwrite their drift. The
-// Brain is its remote's already: a sync of it would only drop the user's
-// work in it.
-func (a App) syncHere(dir string, r Reporter, named ...domain.Named) error {
+// if any. The Brain is its remote's already: a sync of it would only drop
+// the user's work in it.
+func (a App) syncHere(dir string, r Reporter) error {
 	if dir == "" {
 		return nil
 	}
-	return a.Sync(SyncOptions{Dir: dir, Here: true, brainAsIs: true, named: named}, r)
+	return a.Sync(SyncOptions{Dir: dir, Here: true, brainAsIs: true}, r)
 }
 
 // here returns the working tree around dir and the project its checkout is

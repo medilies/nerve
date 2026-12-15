@@ -276,7 +276,7 @@ func TestRemovingAProjectFromAMovedCheckoutSyncedSinceTakesOutWhatNerveMade(t *t
 	}
 }
 
-func TestRemovingAProjectKeepsWhatItsCheckoutHadAsTheBrainSetsIt(t *testing.T) {
+func TestRemovingAProjectTakesOutWhatItsCheckoutHadAsTheBrainSetsIt(t *testing.T) {
 	e := newEnv(t)
 	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus", "permissions": map[string]any{"allow": []any{"Read", "Edit"}}}
 	e.trees.settings["/w/app/.claude/settings.local.json"] = map[string]any{"model": "opus", "permissions": map[string]any{"allow": []any{"Read"}}}
@@ -286,8 +286,8 @@ func TestRemovingAProjectKeepsWhatItsCheckoutHadAsTheBrainSetsIt(t *testing.T) {
 
 	e.must(&recorder{}, e.app.RemoveProject("app", &recorder{}))
 
-	if got := jsonText(e.settings("/w/app")); got != `{"model":"opus","permissions":{"allow":["Read"]}}` {
-		t.Errorf("settings are %s, want what the checkout had before nerve", got)
+	if got := jsonText(e.settings("/w/app")); got != `{}` {
+		t.Errorf("settings are %s, want what the Brain set taken out, since nerve wrote it", got)
 	}
 }
 

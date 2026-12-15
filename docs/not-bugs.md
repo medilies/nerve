@@ -11,7 +11,6 @@ Behaviour a review may take for a bug, kept on purpose. A review lists what it f
 ## Checkouts and links
 
 - **A worktree of a bare repo is its own checkout.** A bare repo has no main checkout for its worktrees to belong to. Its exclude lines go to the bare repo's `info/exclude`. `TestLocateTakesAWorktreeOfABareRepoAsItsOwnCheckout` pins it.
-- **In a moved checkout, every setting as the Brain sets it is nerve's**, so `project rm` takes out a value the checkout had before nerve, if it equals the Brain's. After a move nerve cannot tell the two apart, and leaving its own settings would leave its hooks running. sync.md says so.
 - **A checkout path reached through a link** in a hand-written machine file is not found. `project add` lists the path git gives, with links followed.
 - **A link is removed, then made again**, not swapped at once. A run that dies between the two leaves no link, and the next sync makes it.
 - **Writes follow a link at `brain.json`**, and make a missing folder it points into. The Brain is the user's own; only a checkout's files are refused as links.
@@ -42,7 +41,7 @@ Behaviour a review may take for a bug, kept on purpose. A review lists what it f
 
 ## Settings
 
-- **Sync prints personal and drifted values as they are**, in its lines and the commands that keep them. They are the user's own, in their own checkout, and the session report shows them only to the user.
+- **Sync and status print personal, drifted and overwritten values as they are**, in their lines and the commands that keep them. They are the user's own, in their own checkout, and the session report shows them only to the user.
 - **A hook's event is not checked.** Claude Code adds events; a list in nerve would refuse a new one. See the [backlog](backlog.md).
 - **An overlay can add items to a Brain list, but not take one out.** Arrays join without repeats, as sync.md says.
 - **Keeping drift of an overlay's setting the Brain allows now sends it to the Brain.** The drift line names `nerve setting set`, which puts an allowed key in the Brain and drops it from the overlay, as it always does. The nerve skill asks before a value that looks secret goes into the Brain.

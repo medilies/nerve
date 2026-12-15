@@ -369,14 +369,6 @@ func ShowValue(v any) string {
 	return strings.TrimSuffix(b.String(), "\n")
 }
 
-func setOrDelete(dst map[string]any, k string, from map[string]any) {
-	if v, ok := from[k]; ok {
-		dst[k] = v
-	} else {
-		delete(dst, k)
-	}
-}
-
 func unionKeys(layers ...map[string]any) []string {
 	keys := map[string]bool{}
 	for _, m := range layers {
@@ -423,23 +415,6 @@ type Change struct {
 	Value  any    // for an item, the item
 }
 
-// Named is a setting a command names: a key as a leaf path, or with Item
-// the item Value of the list there.
-type Named struct {
-	Leaf  string
-	Item  bool
-	Value any
-}
-
-// Covers says whether a change is to the setting n names: at, under or
-// above its key, or for an item, that item.
-func (n Named) Covers(c Change) bool {
-	if n.Item {
-		return c.Item && c.Leaf == n.Leaf && reflect.DeepEqual(c.Value, n.Value)
-	}
-	return c.Leaf == n.Leaf || strings.HasPrefix(c.Leaf, n.Leaf+Sep) || strings.HasPrefix(n.Leaf, c.Leaf+Sep)
-}
-
 // Gives says whether settings give the setting a change is to: at, under
 // or above a key they set, or an item of a list they hold.
 func Gives(settings map[string]any, c Change) bool {
@@ -460,62 +435,45 @@ func Gives(settings map[string]any, c Change) bool {
 // Reconciliation is what a settings file becomes.
 type Reconciliation struct {
 	Result   map[string]any // what the file holds
-	Next     map[string]any // what nerve means it to hold: drift does not count
-	Drift    []Change       // from what the Brain wants to what the file has, left as is
+	Next     map[string]any // what nerve wrote of it: what the Brain wants
+	Drift    []Change       // from what the Brain wants to what the file has, changed there since nerve wrote it, and overwritten
 	Personal map[string]any // the file's settings and list items that neither the Brain nor nerve set, kept as they are
-	Before   map[string]any // on nerve's first write, what the file already held as the Brain wants it
 	Changes  []Change       // from what the file has to Result
 	Write    bool           // whether the file must be written
 }
 
 // Reconcile works out what a settings file holding current should hold to
-// match want, given what nerve meant it to hold when it last wrote it. A key
-// that neither want nor last holds is personal: kept, forced or not. A key
-// changed there since, that want does not agree with, is drift and kept as
-// it is, unless force is set. A list is reconciled item by item, so an
-// item added or removed there is personal or drift on its own, and the
-// Brain's other items still arrive. A file that is gone (current nil) holds
-// nothing to keep: it is written anew. On nerve's first write to a file
-// (last nil), Before records what it already held as want does, so that
-// cleaning it leaves the file's own. The drift of a setting a command
-// names is overwritten, as force does for every setting.
-func Reconcile(current, last, want map[string]any, force bool, named ...Named) Reconciliation {
-	over := func(c Change) bool {
-		return force || slices.ContainsFunc(named, func(n Named) bool { return n.Covers(c) })
-	}
+// match want, given what nerve wrote there last. Every setting want holds is
+// written over what the file has; one changed there since nerve wrote it is
+// drift. A key that leaves want goes while the file holds what nerve wrote;
+// changed since, it is personal, as is a key neither want nor last holds. A
+// list is reconciled item by item: the Brain's items are written, an item
+// nerve wrote that left the Brain goes, and any other item is personal. A
+// file that is gone (current nil) is written anew.
+func Reconcile(current, last, want map[string]any) Reconciliation {
 	if current == nil {
 		last = nil
 	}
 	flat := leafLayers(current, last, want)
 	have, prev, goal := flat[0], flat[1], flat[2]
-	result, next, personal := map[string]any{}, map[string]any{}, map[string]any{}
-	var before map[string]any // nil unless this is nerve's first write
-	if last == nil && current != nil {
-		before = map[string]any{}
-	}
+	result, personal := map[string]any{}, map[string]any{}
 	var rc Reconciliation
 	for _, k := range unionKeys(have, prev, goal) {
 		if lists(k, have, prev, goal) {
-			rc.Drift = append(rc.Drift, reconcileList(k, have, prev, goal, over, result, next, personal, before)...)
+			rc.Drift = append(rc.Drift, reconcileList(k, have, prev, goal, result, personal)...)
 			continue
 		}
-		_, inP := prev[k]
+		_, inH := have[k]
 		_, inG := goal[k]
-		if !inP && !inG {
+		switch {
+		case inG:
+			result[k] = goal[k]
+			if !Same(have, goal, k) && !Same(have, prev, k) {
+				rc.Drift = append(rc.Drift, Change{Key: Dotted(k), Before: Show(goal, k), After: Show(have, k), Leaf: k})
+			}
+		case inH && !Same(have, prev, k):
 			result[k], personal[k] = have[k], have[k]
-			continue
 		}
-		if before != nil && Same(have, goal, k) {
-			before[k] = have[k]
-		}
-		if over(Change{Leaf: k}) || Same(have, prev, k) || Same(have, goal, k) {
-			setOrDelete(result, k, goal)
-			setOrDelete(next, k, goal)
-			continue
-		}
-		setOrDelete(result, k, have)
-		setOrDelete(next, k, prev)
-		rc.Drift = append(rc.Drift, Change{Key: Dotted(k), Before: Show(goal, k), After: Show(have, k), Leaf: k})
 	}
 	for _, k := range unionKeys(have, result) {
 		if !Same(have, result, k) {
@@ -524,93 +482,49 @@ func Reconcile(current, last, want map[string]any, force bool, named ...Named) R
 	}
 	rc.Result = Unflatten(result)
 	rc.Write = len(rc.Changes) > 0 || (current == nil && len(result) > 0)
-	if len(next) > 0 {
-		rc.Next = Unflatten(next)
+	if len(goal) > 0 {
+		rc.Next = Unflatten(goal)
 	}
 	if len(personal) > 0 {
 		rc.Personal = Unflatten(personal)
-	}
-	if len(before) > 0 {
-		rc.Before = Unflatten(before)
 	}
 	return rc
 }
 
 // reconcileList reconciles the list at k item by item, as Reconcile does
-// keys, into result, next, personal and, unless nil, before. The result
-// keeps the file's order, and adds the Brain's new items after; next takes
-// the Brain's order, so it does not change with the file's. over says
-// which drift to overwrite.
-func reconcileList(k string, have, prev, goal map[string]any, over func(Change) bool, result, next, personal, before map[string]any) []Change {
+// keys, into result and personal. The result keeps the file's order, and
+// adds the Brain's new items after. It returns the drift: each of the
+// Brain's items that nerve wrote, gone from the file.
+func reconcileList(k string, have, prev, goal map[string]any, result, personal map[string]any) []Change {
 	h, _ := have[k].([]any)
 	p, _ := prev[k].([]any)
 	g, _ := goal[k].([]any)
 	_, hasH := have[k]
 	_, hasP := prev[k]
 	_, hasG := goal[k]
-	var items []any
-	for _, x := range slices.Concat(h, g, p) {
-		if !hasItem(items, x) {
-			items = append(items, x)
-		}
-	}
-	kept, means, mine, had := []any{}, []any{}, []any{}, []any{}
+	kept, mine := []any{}, []any{}
 	var drift []Change
-	for _, x := range items {
+	for _, x := range distinct(slices.Concat(h, g)) {
 		inH, inP, inG := hasItem(h, x), hasItem(p, x), hasItem(g, x)
-		if inH && !inP && !inG {
-			kept, mine = append(kept, x), append(mine, x)
-			continue
-		}
-		if before != nil && inH && inG {
-			had = append(had, x)
-		}
-		if inH == inP || inH == inG || over(Change{Leaf: k, Item: true, Value: x}) {
-			if inG {
-				kept, means = append(kept, x), append(means, x)
+		switch {
+		case inG:
+			kept = append(kept, x)
+			if !inH && inP {
+				drift = append(drift, Change{Key: Dotted(k), Item: true, Before: ShowValue(x), After: "unset", Leaf: k, Value: x})
 			}
-			continue
-		}
-		c := Change{Key: Dotted(k), Item: true, Before: "unset", After: "unset", Leaf: k, Value: x}
-		if inH {
-			kept, c.After = append(kept, x), ShowValue(x)
-		}
-		if inP {
-			means = append(means, x)
-		}
-		if inG {
-			c.Before = ShowValue(x)
-		}
-		drift = append(drift, c)
-	}
-	meant := []any{}
-	for _, x := range slices.Concat(g, p) {
-		if hasItem(means, x) && !hasItem(meant, x) {
-			meant = append(meant, x)
+		case !inP: // only the file has it
+			kept, mine = append(kept, x), append(mine, x)
 		}
 	}
-	// The key itself is there or not as Reconcile decides for any key, so
-	// an empty list someone set stays.
 	onlyFile := hasH && !hasP && !hasG // a list only the file has is personal, empty or not
-	keep, mean := hasG, hasG
 	switch {
 	case onlyFile:
-		keep = true
 		personal[k] = h
-	case hasH != hasP && hasH != hasG && !over(Change{Leaf: k}):
-		keep, mean = hasH, hasP
-	}
-	if len(mine) > 0 && !onlyFile {
+	case len(mine) > 0:
 		personal[k] = mine
 	}
-	if len(had) > 0 {
-		before[k] = had
-	}
-	if len(kept) > 0 || keep {
+	if hasG || onlyFile || len(kept) > 0 {
 		result[k] = kept
-	}
-	if len(meant) > 0 || mean {
-		next[k] = meant
 	}
 	return drift
 }
@@ -640,11 +554,10 @@ func PersonalKeys(personal map[string]any) (names []string, shown map[string]Cha
 }
 
 // Strip takes out of current the keys nerve wrote (last) that were not
-// changed since, and from each list the items nerve wrote, except what the
-// file held before nerve first wrote it (before), at the value it held. It
-// returns what is left, and whether anything was taken.
-func Strip(current, last, before map[string]any) (map[string]any, bool) {
-	have, prev, had := Leaves(current), Leaves(last), Leaves(before)
+// changed since, and from each list the items nerve wrote. It returns what
+// is left, and whether anything was taken.
+func Strip(current, last map[string]any) (map[string]any, bool) {
+	have, prev := Leaves(current), Leaves(last)
 	taken := false
 	for k, pv := range prev {
 		hv, ok := have[k]
@@ -653,11 +566,9 @@ func Strip(current, last, before map[string]any) (map[string]any, bool) {
 		}
 		hl, hIsList := hv.([]any)
 		pl, pIsList := pv.([]any)
-		bv, held := had[k]
-		bl, _ := bv.([]any)
 		switch {
 		case hIsList && pIsList && len(hl) > 0:
-			rest := slices.DeleteFunc(slices.Clone(hl), func(x any) bool { return hasItem(pl, x) && !hasItem(bl, x) })
+			rest := slices.DeleteFunc(slices.Clone(hl), func(x any) bool { return hasItem(pl, x) })
 			switch {
 			case len(rest) == len(hl):
 				continue
@@ -667,7 +578,7 @@ func Strip(current, last, before map[string]any) (map[string]any, bool) {
 				have[k] = rest
 			}
 			taken = true
-		case reflect.DeepEqual(hv, pv) && (!held || !reflect.DeepEqual(hv, bv)):
+		case reflect.DeepEqual(hv, pv):
 			delete(have, k)
 			taken = true
 		}

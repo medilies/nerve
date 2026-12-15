@@ -39,18 +39,18 @@ func keys(changes []domain.Change) []string {
 	return k
 }
 
-func TestReconcileKeepsDriftAndWritesTheRest(t *testing.T) {
+func TestReconcileOverwritesDriftAndSaysWhich(t *testing.T) {
 	current := obj(t, `{"model": "sonnet", "permissions": {"allow": ["Bash(make)"]}}`) // changed here since
 	last := obj(t, `{"model": "opus", "permissions": {"allow": ["Read"]}}`)
 	want := obj(t, `{"model": "opus", "effortLevel": "high", "permissions": {"allow": ["Read"]}}`) // the Brain added a key
 
-	rc := domain.Reconcile(current, last, want, false)
+	rc := domain.Reconcile(current, last, want)
 
-	if got := text(rc.Result); got != `{"effortLevel":"high","model":"sonnet","permissions":{"allow":["Bash(make)"]}}` {
-		t.Errorf("result is %s, want the drift kept and the Brain's key written", got)
+	if got := text(rc.Result); got != `{"effortLevel":"high","model":"opus","permissions":{"allow":["Bash(make)","Read"]}}` {
+		t.Errorf("result is %s, want the Brain's values over the drift, and the approval kept", got)
 	}
-	if got := text(rc.Next); got != `{"effortLevel":"high","model":"opus","permissions":{"allow":["Read"]}}` {
-		t.Errorf("next is %s, want what nerve means, so drift stays drift", got)
+	if got := text(rc.Next); got != text(want) {
+		t.Errorf("next is %s, want what the Brain wants", got)
 	}
 	if got := keys(rc.Drift); !reflect.DeepEqual(got, []string{"model", "permissions.allow"}) {
 		t.Errorf("drift is %v", got)
@@ -58,8 +58,29 @@ func TestReconcileKeepsDriftAndWritesTheRest(t *testing.T) {
 	if d := rc.Drift[0]; d.Before != `"opus"` || d.After != `"sonnet"` {
 		t.Errorf("model drifts from %s to %s, want from the Brain's to the file's", d.Before, d.After)
 	}
-	if got := rc.Changes; len(got) != 1 || got[0] != (domain.Change{Key: "effortLevel", Before: "unset", After: `"high"`}) || !rc.Write {
-		t.Errorf("changes are %v (write %v), want effortLevel set", got, rc.Write)
+	if got := keys(rc.Changes); !reflect.DeepEqual(got, []string{"effortLevel", "model", "permissions.allow"}) || !rc.Write {
+		t.Errorf("changes are %v (write %v)", got, rc.Write)
+	}
+}
+
+func TestReconcileOverwritesAtNervesFirstWrite(t *testing.T) {
+	current := obj(t, `{"model": "sonnet", "outputStyle": "terse"}`)
+
+	rc := domain.Reconcile(current, nil, obj(t, `{"model": "opus"}`))
+
+	if got := text(rc.Result); got != `{"model":"opus","outputStyle":"terse"}` {
+		t.Errorf("result is %s, want the Brain's model and the file's own key", got)
+	}
+	if len(rc.Changes) != 1 || rc.Changes[0] != (domain.Change{Key: "model", Before: `"sonnet"`, After: `"opus"`}) {
+		t.Errorf("changes are %+v, want model with the value it had", rc.Changes)
+	}
+}
+
+func TestReconcileKeepsAsPersonalASettingThatLeftTheBrainChanged(t *testing.T) {
+	rc := domain.Reconcile(obj(t, `{"model": "sonnet"}`), obj(t, `{"model": "opus"}`), map[string]any{})
+
+	if text(rc.Result) != `{"model":"sonnet"}` || text(rc.Personal) != `{"model":"sonnet"}` || rc.Write || len(rc.Drift) > 0 {
+		t.Errorf("result %s, personal %s, write %v, drift %v: want the changed value kept as personal", text(rc.Result), text(rc.Personal), rc.Write, rc.Drift)
 	}
 }
 
@@ -67,59 +88,20 @@ func TestReconcileKeepsPersonalSettingsAndSaysWhich(t *testing.T) {
 	current := obj(t, `{"outputStyle": "terse", "permissions": {"allow": ["Read", "Bash(make)"]}}`)
 	written := obj(t, `{"permissions": {"allow": ["Read"]}}`)
 
-	for _, discard := range []bool{false, true} {
-		rc := domain.Reconcile(current, written, written, discard)
+	rc := domain.Reconcile(current, written, written)
 
-		if len(rc.Drift) > 0 || rc.Write || text(rc.Next) != text(written) {
-			t.Errorf("discard %v: drift %v, write %v, next %s: want the personal settings left out of both", discard, rc.Drift, rc.Write, text(rc.Next))
-		}
-		if got := text(rc.Personal); got != `{"outputStyle":"terse","permissions":{"allow":["Bash(make)"]}}` {
-			t.Errorf("discard %v: personal is %s", discard, got)
-		}
+	if len(rc.Drift) > 0 || rc.Write || text(rc.Next) != text(written) {
+		t.Errorf("drift %v, write %v, next %s: want the personal settings left out of both", rc.Drift, rc.Write, text(rc.Next))
 	}
-}
-
-func TestReconcileForceOverwritesDrift(t *testing.T) {
-	rc := domain.Reconcile(obj(t, `{"model": "sonnet"}`), obj(t, `{"model": "opus"}`), obj(t, `{"model": "opus"}`), true)
-
-	if len(rc.Drift) > 0 || text(rc.Result) != `{"model":"opus"}` {
-		t.Errorf("drift %v, result %s, want the Brain's value", rc.Drift, text(rc.Result))
-	}
-}
-
-func TestReconcileOverwritesTheDriftOfANamedKeyOnly(t *testing.T) {
-	file := obj(t, `{"model": "sonnet", "effortLevel": "low"}`)
-	last := obj(t, `{"model": "haiku", "effortLevel": "high"}`)
-
-	rc := domain.Reconcile(file, last, obj(t, `{"model": "opus", "effortLevel": "high"}`), false, domain.Named{Leaf: "model"})
-
-	if got := text(rc.Result); got != `{"effortLevel":"low","model":"opus"}` {
-		t.Errorf("result is %s, want model overwritten and effortLevel left", got)
-	}
-	if got := keys(rc.Drift); !reflect.DeepEqual(got, []string{"effortLevel"}) {
-		t.Errorf("drift is %v", got)
-	}
-}
-
-func TestReconcileOverwritesTheDriftOfANamedItemOnly(t *testing.T) {
-	file := obj(t, `{"permissions": {"allow": []}}`)
-	last := obj(t, `{"permissions": {"allow": ["Read", "Edit"]}}`)
-	item := domain.Named{Leaf: "permissions" + domain.Sep + "allow", Item: true, Value: "Read"}
-
-	rc := domain.Reconcile(file, last, last, false, item)
-
-	if got := text(rc.Result); got != `{"permissions":{"allow":["Read"]}}` {
-		t.Errorf("result is %s, want Read back and Edit left out", got)
-	}
-	if len(rc.Drift) != 1 || rc.Drift[0].Before != `"Edit"` {
-		t.Errorf("drift is %v, want Edit's alone", rc.Drift)
+	if got := text(rc.Personal); got != `{"outputStyle":"terse","permissions":{"allow":["Bash(make)"]}}` {
+		t.Errorf("personal is %s", got)
 	}
 }
 
 func TestReconcileRevokesWhatLeftTheBrain(t *testing.T) {
 	written := obj(t, `{"model": "opus", "permissions": {"deny": ["Cron"]}}`)
 
-	rc := domain.Reconcile(written, written, obj(t, `{"model": "opus"}`), false)
+	rc := domain.Reconcile(written, written, obj(t, `{"model": "opus"}`))
 
 	if text(rc.Result) != `{"model":"opus"}` || !rc.Write || rc.Next == nil {
 		t.Errorf("result is %s (write %v), want the deny list revoked", text(rc.Result), rc.Write)
@@ -131,13 +113,13 @@ func TestReconcileRevokesWhatLeftTheBrain(t *testing.T) {
 
 func TestReconcileLeavesAMatchingFileAlone(t *testing.T) {
 	same := obj(t, `{"model": "opus"}`)
-	if rc := domain.Reconcile(same, same, same, false); rc.Write || len(rc.Changes)+len(rc.Drift) > 0 {
+	if rc := domain.Reconcile(same, same, same); rc.Write || len(rc.Changes)+len(rc.Drift) > 0 {
 		t.Errorf("a file that matches is rewritten: %+v", rc)
 	}
-	if rc := domain.Reconcile(nil, nil, map[string]any{}, false); rc.Write || rc.Next != nil {
+	if rc := domain.Reconcile(nil, nil, map[string]any{}); rc.Write || rc.Next != nil {
 		t.Errorf("an empty file is created: %+v", rc)
 	}
-	if rc := domain.Reconcile(nil, nil, same, false); !rc.Write {
+	if rc := domain.Reconcile(nil, nil, same); !rc.Write {
 		t.Errorf("a missing file is not written")
 	}
 }
@@ -146,12 +128,12 @@ func TestStripTakesOnlyWhatNerveWroteUnchanged(t *testing.T) {
 	current := obj(t, `{"model": "sonnet", "effortLevel": "high", "outputStyle": "terse"}`)
 	last := obj(t, `{"model": "opus", "effortLevel": "high"}`)
 
-	rest, changed := domain.Strip(current, last, nil)
+	rest, changed := domain.Strip(current, last)
 
 	if text(rest) != `{"model":"sonnet","outputStyle":"terse"}` || !changed {
 		t.Errorf("left %s (changed %v), want the user's own and the drifted key", text(rest), changed)
 	}
-	if _, changed := domain.Strip(obj(t, `{"a": 1}`), nil, nil); changed {
+	if _, changed := domain.Strip(obj(t, `{"a": 1}`), nil); changed {
 		t.Errorf("Strip took keys nerve never wrote")
 	}
 }
@@ -159,7 +141,7 @@ func TestStripTakesOnlyWhatNerveWroteUnchanged(t *testing.T) {
 func TestReconcileTakesAnEmptyObjectForNoSetting(t *testing.T) {
 	current := obj(t, `{"permissions": {}}`)
 
-	rc := domain.Reconcile(current, nil, obj(t, `{"permissions": {"deny": ["X"]}}`), false)
+	rc := domain.Reconcile(current, nil, obj(t, `{"permissions": {"deny": ["X"]}}`))
 
 	if len(rc.Drift) > 0 || text(rc.Result) != `{"permissions":{"deny":["X"]}}` {
 		t.Errorf("drift %v, result %s", rc.Drift, text(rc.Result))
@@ -167,15 +149,16 @@ func TestReconcileTakesAnEmptyObjectForNoSetting(t *testing.T) {
 	if text(current) != `{"permissions":{}}` {
 		t.Errorf("Reconcile changed the file it read: %s", text(current))
 	}
-	if rc := domain.Reconcile(current, nil, nil, false); len(rc.Drift)+len(rc.Changes) > 0 || rc.Write {
+	if rc := domain.Reconcile(current, nil, nil); len(rc.Drift)+len(rc.Changes) > 0 || rc.Write {
 		t.Errorf("an empty object the Brain lacks drifts: %+v", rc)
 	}
 }
 
 // TestReconcileProperties checks Reconcile on every file, last write and
-// Brain made of a few values, as a property: it is idempotent, discard
-// writes what a fresh file gets plus the personal settings, and Strip
-// leaves only drift and personal settings.
+// Brain made of a few values, as a property: it is idempotent and leaves no
+// drift, it writes
+// what a fresh file gets plus the personal settings, and Strip leaves only
+// personal settings.
 func TestReconcileProperties(t *testing.T) {
 	checkReconcile(t,
 		[]string{"", `1`, `2`, `["p"]`, `["p","q"]`, `{}`, `{"c":1}`},
@@ -188,16 +171,6 @@ func TestReconcilePropertiesWithNestedKeys(t *testing.T) {
 	checkReconcile(t,
 		[]string{"", `1`, `{"c":1}`, `{"c":2}`, `{"c":["p"]}`, `{"c":["q","p"]}`, `{"c":{"d":1}}`, `{"c":{}}`, `{"c":1,"e":["p"]}`},
 		[]string{"", `{"c":["p"]}`, `{"c":{"d":["p","q"]}}`})
-}
-
-func TestReconcileForceWritesNoEmptyObjectAFreshFileLacks(t *testing.T) {
-	want := obj(t, `{"a": {"c": {}}}`)
-
-	discard := domain.Reconcile(obj(t, `{"a": 1}`), obj(t, `{"a": {"c": 1}}`), want, true)
-
-	if fresh := domain.Reconcile(nil, nil, want, false); text(discard.Result) != text(fresh.Result) {
-		t.Errorf("discard wrote %s, a fresh file gets %s", text(discard.Result), text(fresh.Result))
-	}
 }
 
 // checkReconcile checks the properties of TestReconcileProperties on every
@@ -230,34 +203,27 @@ func checkReconcile(t *testing.T, aValues, bValues []string) {
 		for _, last := range layers {
 			for _, want := range layers {
 				name := text(current) + " " + text(last) + " " + text(want)
-				rc := domain.Reconcile(copyObj(current), last, want, false)
+				rc := domain.Reconcile(copyObj(current), last, want)
 
 				written := current
 				if rc.Write {
 					written = rc.Result
 				}
-				again := domain.Reconcile(copyObj(written), rc.Next, want, false)
-				if again.Write || len(again.Changes) > 0 || !reflect.DeepEqual(again.Drift, rc.Drift) || text(again.Next) != text(rc.Next) || text(again.Personal) != text(rc.Personal) {
+				again := domain.Reconcile(copyObj(written), rc.Next, want)
+				if again.Write || len(again.Changes) > 0 || len(again.Drift) > 0 || text(again.Next) != text(rc.Next) || text(again.Personal) != text(rc.Personal) {
 					t.Fatalf("%s: not idempotent: %+v, then %+v", name, rc, again)
 				}
 
-				discard := domain.Reconcile(copyObj(current), last, want, true)
-				fresh := domain.Reconcile(nil, nil, want, false)
-				if wantDiscard := domain.Merge(fresh.Result, discard.Personal); len(discard.Drift) > 0 || text(unordered(discard.Result)) != text(unordered(wantDiscard)) {
-					t.Fatalf("%s: discard wrote %s, want %s", name, text(discard.Result), text(wantDiscard))
+				fresh := domain.Reconcile(nil, nil, want)
+				if wantResult := domain.Merge(fresh.Result, rc.Personal); text(unordered(rc.Result)) != text(unordered(wantResult)) {
+					t.Fatalf("%s: wrote %s, want %s", name, text(rc.Result), text(wantResult))
 				}
 
-				rest, _ := domain.Strip(written, rc.Next, rc.Before)
-				personal, before := domain.Leaves(rc.Personal), domain.Leaves(rc.Before)
+				rest, _ := domain.Strip(written, rc.Next)
+				personal := domain.Leaves(rc.Personal)
 				for k := range domain.Leaves(rest) {
-					_, had := before[k] // the file held it before nerve's first write
-					if _, mine := personal[k]; emptyLeaf(rest, k) || mine || had {
-						continue
-					}
-					if !slices.ContainsFunc(rc.Drift, func(c domain.Change) bool {
-						return c.Key == domain.Dotted(k) || strings.HasPrefix(domain.Dotted(k), c.Key+".")
-					}) {
-						t.Fatalf("%s: Strip left %s, which is not drift: %+v", name, domain.Dotted(k), rc.Drift)
+					if _, mine := personal[k]; !emptyLeaf(rest, k) && !mine {
+						t.Fatalf("%s: Strip left %s, which is not personal", name, domain.Dotted(k))
 					}
 				}
 			}
@@ -305,16 +271,13 @@ func emptyLeaf(o map[string]any, k string) bool {
 }
 
 func TestReconcileTakesAValueAndAnObjectAtOneKeyAsAWhole(t *testing.T) {
-	rc := domain.Reconcile(obj(t, `{"a": 1}`), nil, obj(t, `{"a": {"b": 2}}`), false)
+	rc := domain.Reconcile(obj(t, `{"a": 1}`), nil, obj(t, `{"a": {"b": 2}}`))
 
-	if text(rc.Result) != `{"a":1}` || len(rc.Drift) != 1 || rc.Drift[0] != (domain.Change{Key: "a", Before: `{"b":2}`, After: "1", Leaf: "a"}) {
-		t.Errorf("result %s, drift %+v, want the file's value kept as drift of a", text(rc.Result), rc.Drift)
-	}
-	if rc := domain.Reconcile(obj(t, `{"a": 1}`), nil, obj(t, `{"a": {"b": 2}}`), true); text(rc.Result) != `{"a":{"b":2}}` {
-		t.Errorf("discard gave %s", text(rc.Result))
+	if text(rc.Result) != `{"a":{"b":2}}` || len(rc.Drift) != 1 || rc.Drift[0] != (domain.Change{Key: "a", Before: `{"b":2}`, After: "1", Leaf: "a"}) {
+		t.Errorf("result %s, drift %+v, want the Brain's object over the file's value, as drift of a", text(rc.Result), rc.Drift)
 	}
 	written := obj(t, `{"a": {"b": 2}}`)
-	rc = domain.Reconcile(written, written, obj(t, `{"a": 1}`), false)
+	rc = domain.Reconcile(written, written, obj(t, `{"a": 1}`))
 	if text(rc.Result) != `{"a":1}` || len(rc.Drift) > 0 || len(rc.Changes) != 1 || rc.Changes[0].Key != "a" {
 		t.Errorf("result %s, drift %v, changes %+v", text(rc.Result), rc.Drift, rc.Changes)
 	}
@@ -391,29 +354,6 @@ func TestRemovePathTakesAKeyOrAnItemAndEmptyObjects(t *testing.T) {
 func TestSetPathKeepsAnEmptyListAList(t *testing.T) {
 	if got, err := domain.SetPath(nil, []string{"a"}, []any{}); err != nil || text(got) != `{"a":[]}` {
 		t.Errorf("set %s (%v)", text(got), err)
-	}
-}
-
-func TestReconcileRecordsWhatTheFileHadBeforeNerve(t *testing.T) {
-	current := obj(t, `{"model": "opus", "outputStyle": "terse", "permissions": {"allow": ["Read", "Edit"]}}`)
-	want := obj(t, `{"model": "opus", "effortLevel": "high", "permissions": {"allow": ["Read"]}}`)
-
-	if rc := domain.Reconcile(current, nil, want, false); text(rc.Before) != `{"model":"opus","permissions":{"allow":["Read"]}}` {
-		t.Errorf("before is %s, want what the file held as the Brain does", text(rc.Before))
-	}
-	if rc := domain.Reconcile(current, want, want, false); rc.Before != nil {
-		t.Errorf("before is %s once nerve wrote the file", text(rc.Before))
-	}
-}
-
-func TestStripLeavesWhatTheFileHadBeforeNerve(t *testing.T) {
-	last := obj(t, `{"model": "opus", "effortLevel": "high", "permissions": {"allow": ["Read", "Edit"]}}`)
-	before := obj(t, `{"model": "opus", "effortLevel": "low", "permissions": {"allow": ["Read"]}}`)
-
-	rest, _ := domain.Strip(last, last, before)
-
-	if text(rest) != `{"model":"opus","permissions":{"allow":["Read"]}}` {
-		t.Errorf("left %s, want only what the file held before, at the value it held", text(rest))
 	}
 }
 
@@ -533,13 +473,10 @@ func TestReconcileTakesAListItemByItem(t *testing.T) {
 	current := obj(t, `{"permissions": {"allow": ["Read", "Bash(make)"], "deny": ["Old"]}}`) // an approval, and a deny removed
 	want := obj(t, `{"permissions": {"allow": ["Read", "Edit"], "deny": ["Cron"]}}`)         // the Brain adds Edit and revokes Old
 
-	rc := domain.Reconcile(current, last, want, false)
+	rc := domain.Reconcile(current, last, want)
 
-	if got := text(rc.Result); got != `{"permissions":{"allow":["Read","Bash(make)","Edit"],"deny":[]}}` {
-		t.Errorf("result is %s, want the approval and the removal kept, Edit added and Old revoked", got)
-	}
-	if got := text(rc.Next); got != `{"permissions":{"allow":["Read","Edit"],"deny":["Cron"]}}` {
-		t.Errorf("next is %s, want what nerve means, so drift stays drift", got)
+	if got := text(rc.Result); got != `{"permissions":{"allow":["Read","Bash(make)","Edit"],"deny":["Cron"]}}` {
+		t.Errorf("result is %s, want the approval kept, Edit added, Cron back and Old revoked", got)
 	}
 	wantDrift := []domain.Change{{Key: "permissions.deny", Item: true, Before: `"Cron"`, After: "unset", Leaf: domain.LeafKey([]string{"permissions", "deny"}), Value: "Cron"}}
 	if !reflect.DeepEqual(rc.Drift, wantDrift) {
@@ -550,25 +487,22 @@ func TestReconcileTakesAListItemByItem(t *testing.T) {
 	}
 }
 
-func TestReconcileForceDropsOnlyWhatDrifted(t *testing.T) {
+func TestReconcilePutsBackAnItemTheUserRemoved(t *testing.T) {
 	last := obj(t, `{"permissions": {"allow": ["Read"]}}`)
 	current := obj(t, `{"permissions": {"allow": ["Bash(make)"]}}`) // Read removed, an approval added
 
-	rc := domain.Reconcile(current, last, last, true)
+	rc := domain.Reconcile(current, last, last)
 
-	if text(rc.Result) != `{"permissions":{"allow":["Bash(make)","Read"]}}` || len(rc.Drift) > 0 {
+	if text(rc.Result) != `{"permissions":{"allow":["Bash(make)","Read"]}}` || len(rc.Drift) != 1 {
 		t.Errorf("result %s, drift %v", text(rc.Result), rc.Drift)
 	}
 }
 
-func TestReconcileLeavesAListTheUserEmptiedOrDeleted(t *testing.T) {
+func TestReconcileWritesAgainAListTheUserEmptiedOrDeleted(t *testing.T) {
 	last := obj(t, `{"permissions": {"deny": ["Cron"]}}`)
-	for current, want := range map[string]string{
-		`{"permissions": {"deny": []}}`: `{"permissions":{"deny":[]}}`,
-		`{}`:                            `{}`,
-	} {
-		rc := domain.Reconcile(obj(t, current), last, last, false)
-		if text(rc.Result) != want || len(rc.Drift) != 1 || rc.Write {
+	for _, current := range []string{`{"permissions": {"deny": []}}`, `{}`} {
+		rc := domain.Reconcile(obj(t, current), last, last)
+		if text(rc.Result) != text(last) || len(rc.Drift) != 1 || !rc.Write {
 			t.Errorf("%s became %s (write %v), drift %v", current, text(rc.Result), rc.Write, rc.Drift)
 		}
 	}
@@ -578,7 +512,7 @@ func TestStripTakesNervesItemsFromAListTheUserAddedTo(t *testing.T) {
 	current := obj(t, `{"permissions": {"allow": ["Read", "Bash(make)"], "deny": ["Cron"]}}`)
 	last := obj(t, `{"permissions": {"allow": ["Read"], "deny": ["Cron"]}}`)
 
-	rest, changed := domain.Strip(current, last, nil)
+	rest, changed := domain.Strip(current, last)
 
 	if text(rest) != `{"permissions":{"allow":["Bash(make)"]}}` || !changed {
 		t.Errorf("left %s (changed %v), want only the user's item", text(rest), changed)

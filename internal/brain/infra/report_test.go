@@ -57,7 +57,7 @@ func TestHookReportSaysHowTheCheckoutStandsItsDriftAndProblems(t *testing.T) {
 	}, errors.New("boom"))
 
 	want := "nerve: checkout /w/app (app): synced at abcdef0; 1 change waits: nerve sync --here\n" +
-		"drift    model is \"sonnet\" here, \"opus\" in the Brain: left as is\nerror: boom"
+		"drift    model is \"sonnet\" here, \"opus\" in the Brain\nerror: boom"
 	if len(doc) != 1 || doc["systemMessage"] != want {
 		t.Errorf("doc is %v", doc)
 	}

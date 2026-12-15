@@ -1,7 +1,7 @@
-# Removing a project takes out the links and settings nerve made, and keeps
-# its folders, even empty, what the checkout had before, even a setting the
-# Brain sets the same, what the user set since, and the local overlay, which
-# may hold a secret.
+# Removing a project takes out the links and settings nerve made, a setting
+# the checkout had before as the Brain sets it included, and keeps its
+# folders, even empty, what else the checkout had before, what the user set
+# since, and the local overlay, which may hold a secret.
 
 exec nerve init brain
 cd proj
@@ -39,7 +39,6 @@ description: Does go-stack.
   "env": {
     "TOKEN": "x"
   },
-  "model": "opus",
   "outputStyle": "terse",
   "spinnerTipsEnabled": false
 }

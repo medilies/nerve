@@ -159,11 +159,11 @@ func TestStateAndOverlaysStayOnTheMachine(t *testing.T) {
 	}
 	link := domain.Link{Kind: "skill", Name: "x", Target: "/brain/skills/x"}
 	st.Project, st.Repo, st.Commit, st.Links[".claude/skills/x"] = "app", "/w/app/.git", "abc", link
-	st.Before = map[string]any{"cleanupPeriodDays": int64(30)}
+	st.Settings = map[string]any{"cleanupPeriodDays": int64(30)}
 	if err := files.SaveState(st); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := files.State("/w/app"); got.Project != "app" || got.Repo != "/w/app/.git" || got.Links[".claude/skills/x"] != link || !reflect.DeepEqual(got.Before, st.Before) {
+	if got, _ := files.State("/w/app"); got.Project != "app" || got.Repo != "/w/app/.git" || got.Links[".claude/skills/x"] != link || !reflect.DeepEqual(got.Settings, st.Settings) {
 		t.Errorf("read back %+v", got)
 	}
 	if all, _, _ := files.States(); len(all) != 1 || all[0].Path != "/w/app" {

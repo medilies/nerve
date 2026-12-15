@@ -27,10 +27,11 @@ nowhere else.
 - **Revoke everywhere.** Take a skill or a denied tool out of every
   project with one command; this checkout drops it at once, and each
   other one at its next sync.
-- **Nothing lost.** A setting the Brain does not set, one the checkout
-  had before nerve or an approval, is kept. One the Brain sets that
-  Claude Code changed is drift: nerve leaves it and reports it, and `-f`
-  overwrites it. A link that goes missing is made again.
+- **The Brain wins.** A setting the Brain sets is written as the Brain
+  holds it. One Claude Code changed is drift: the session report names
+  it, and the next sync overwrites it, saying what it was. Keep a change
+  with `nerve setting set`. A setting the Brain does not set, such as an
+  approval, is kept. A link that goes missing is made again.
 - **Pinned.** Third-party skills sit at a commit. `nerve update` shows
   which of their files changed as it moves the pin, then syncs the
   project here. `--dry-run` shows the same, and moves no pin. See
