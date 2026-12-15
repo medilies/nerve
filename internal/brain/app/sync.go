@@ -88,11 +88,7 @@ func (a App) Sync(o SyncOptions, r Reporter) error {
 		p := l.m.Projects[c.Project]
 		if p == nil {
 			why := fmt.Sprintf("project %s left the Brain", c.Project)
-			overlay, _, err := a.Machine.Overlay(c.Project)
-			if err == nil {
-				err = a.adopt(l.m, &domain.Project{}, overlay, c.Path, r)
-			}
-			if err != nil {
+			if err := a.adopt(l.m, &domain.Project{}, c.Path, r); err != nil {
 				r.Add(Event{Kind: EvProblem, Path: c.Path, Detail: err.Error()})
 				failed++
 				continue
@@ -286,11 +282,7 @@ func (s *syncer) syncTree(name string, p *domain.Project, dir string) (err error
 	if err := s.exclude(tree, st.Links); err != nil {
 		return err
 	}
-	overlay, _, err := s.Machine.Overlay(name)
-	if err != nil {
-		return err
-	}
-	want := domain.Want(s.m, p, s.cmd, overlay, s.Brain.Root())
+	want := domain.Want(s.m, p, s.cmd, s.Brain.Root())
 	path := settingsPath(dir)
 	if err := s.reconcile(path, want, &st); err != nil {
 		return err
@@ -405,9 +397,9 @@ func (s *syncer) reconcile(path string, want map[string]any, st *domain.TreeStat
 // that give the Brain's values. A sync overwrites drift; status reports
 // it.
 type driftSite struct {
-	path, project             string
-	here                      bool
-	common, settings, overlay map[string]any
+	path, project    string
+	here             bool
+	common, settings map[string]any
 }
 
 // event reports drift c, with the command that keeps the change in the
@@ -416,10 +408,6 @@ func (d driftSite) event(c domain.Change) Event {
 	e := Event{Kind: EvDrift, Path: d.path, Key: c.Key, Local: c.After, Brain: c.Before}
 	if c.Item { // an item the Brain has, gone from here: one only here is personal
 		e.Item = c.Before
-	}
-	overlay := domain.Gives(d.overlay, c)
-	if overlay {
-		e.Detail = "local overlay"
 	}
 	e.Fix = "drop all drift here with nerve sync --here"
 	if !d.here {
@@ -439,7 +427,7 @@ func (d driftSite) event(c domain.Change) Event {
 	switch {
 	case verb == "rm" && domain.Gives(d.common, c): // no project takes out what common gives
 		keep, flag = "keep it in every project with ", "--common"
-		if overlay || domain.Gives(d.settings, c) {
+		if domain.Gives(d.settings, c) {
 			flag = "--all"
 		}
 	case !d.here:

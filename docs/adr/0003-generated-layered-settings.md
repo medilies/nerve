@@ -1,6 +1,6 @@
 # Generated, layered settings
 
-Status: accepted, 2026-11-16; its user-level carrying is superseded by [ADR 0005](0005-projects-opt-in.md), 2026-11-20, which keeps the layers and drift per project
+Status: accepted, 2026-11-16; its user-level carrying is superseded by [ADR 0005](0005-projects-opt-in.md), 2026-11-20, which keeps the layers and drift per project The local overlay superseded by [ADR 0017](0017-no-local-overlay.md).
 
 ## Context
 

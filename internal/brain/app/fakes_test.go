@@ -200,8 +200,7 @@ func (s *fakeSources) Committed(repo, sha string) (time.Time, error) {
 type fakeMachine struct {
 	machine    domain.Machine
 	missing    bool
-	fail       map[string]error // by method, such as "SaveOverlay"
-	overlays   map[string]map[string]any
+	fail       map[string]error // by method, such as "SaveState"
 	states     map[string]domain.TreeState
 	unreadable map[string]bool // checkouts whose state file cannot be read
 }
@@ -229,32 +228,6 @@ func (m *fakeMachine) Create(machine domain.Machine) (string, error) {
 	}
 	m.machine, m.missing = machine, false
 	return "/cfg/nerve/config.json", nil
-}
-
-func (m *fakeMachine) Overlay(project string) (map[string]any, string, error) {
-	if err := m.fail["Overlay"]; err != nil {
-		return nil, "", err
-	}
-	return copySettings(m.overlays[project]), "/cfg/nerve/overlays/" + project + ".json", nil
-}
-
-func (m *fakeMachine) SaveOverlay(project string, s map[string]any) (string, error) {
-	if err := m.fail["SaveOverlay"]; err != nil {
-		return "", err
-	}
-	m.overlays[project] = copySettings(s)
-	return "/cfg/nerve/overlays/" + project + ".json", nil
-}
-
-func (m *fakeMachine) DropOverlay(project string) (string, error) {
-	if err := m.fail["DropOverlay"]; err != nil {
-		return "", err
-	}
-	if _, ok := m.overlays[project]; !ok {
-		return "", nil
-	}
-	delete(m.overlays, project)
-	return "/cfg/nerve/overlays/" + project + ".json", nil
 }
 
 func (m *fakeMachine) State(dir string) (domain.TreeState, error) {
@@ -534,7 +507,7 @@ func newEnv(t *testing.T) *env {
 		t:       t,
 		brain:   &fakeBrain{own: map[string]domain.Skill{}, agents: map[string]bool{}, head: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
 		sources: &fakeSources{skills: map[string]domain.Skill{}, tips: map[string]string{}, files: map[string][]app.FileChange{}},
-		machine: &fakeMachine{machine: domain.Machine{Brain: "/brain"}, fail: map[string]error{}, overlays: map[string]map[string]any{}, states: map[string]domain.TreeState{}, unreadable: map[string]bool{}},
+		machine: &fakeMachine{machine: domain.Machine{Brain: "/brain"}, fail: map[string]error{}, states: map[string]domain.TreeState{}, unreadable: map[string]bool{}},
 		trees: &fakeTrees{dirs: map[string]bool{}, links: map[string]string{}, dangling: map[string]bool{}, files: map[string]bool{},
 			settings: map[string]map[string]any{}, unignored: map[string]bool{}, tracked: map[string]bool{},
 			excludes: map[string][]string{}, damaged: map[string]bool{}, lost: map[string]bool{},

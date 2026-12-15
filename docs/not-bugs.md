@@ -34,17 +34,13 @@ Behaviour a review may take for a bug, kept on purpose. A review lists what it f
 - **nerve makes `~/.config` 0700 when it is missing.** It holds this machine's files, which may hold secrets.
 - **An existing `settings.local.json` keeps its mode.** Only a file nerve makes is for the user only.
 - **`main.go` ignores the machine file's load error in `onMachine`.** Every use case loads it again and reports it.
-- **A local overlay left empty is deleted.** It is nerve's own file on this machine, not a project's settings, which nerve never deletes.
 - **After a sync that kept a third-party skill at its old pin**, offline say, `status` shows the checkout synced. The sync reported the problem, and the next one relinks it.
-- **A setting that goes to the local overlay still needs the Brain's remote.** Where a setting goes depends on the Brain's `allowedSettings`, read as the remote holds it.
 - **`push` with no git identity leaves the Brain's files staged**, behind git's own message. Staging loses nothing, and the next `push` commits them.
 
 ## Settings
 
 - **Sync and status print personal, drifted and overwritten values as they are**, in their lines and the commands that keep them. They are the user's own, in their own checkout, and the session report shows them only to the user.
 - **A hook's event is not checked.** Claude Code adds events; a list in nerve would refuse a new one. See the [backlog](backlog.md).
-- **An overlay can add items to a Brain list, but not take one out.** Arrays join without repeats, as sync.md says.
-- **Keeping drift of an overlay's setting the Brain allows now sends it to the Brain.** The drift line names `nerve setting set`, which puts an allowed key in the Brain and drops it from the overlay, as it always does. The nerve skill asks before a value that looks secret goes into the Brain.
 - **A suggested `nerve allow add` names the setting's own key**, such as `mcpServers.db.headers.X-Api-Key`, not a wider one. Only where needed: allowing more is the user's choice.
 
 ## Sources

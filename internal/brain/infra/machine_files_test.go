@@ -149,8 +149,8 @@ func TestMachineFileRefusesWhatItCannotHold(t *testing.T) {
 	}
 }
 
-func TestStateAndOverlaysStayOnTheMachine(t *testing.T) {
-	e := newTestEnv(t)
+func TestStateStaysOnTheMachine(t *testing.T) {
+	newTestEnv(t)
 	files, _ := NewMachineFiles()
 
 	st, err := files.State("/w/app")
@@ -174,22 +174,5 @@ func TestStateAndOverlaysStayOnTheMachine(t *testing.T) {
 	}
 	if got, _ := files.State("/w/app"); got.Project != "" {
 		t.Errorf("a dropped state reads %+v", got)
-	}
-
-	path, err := files.SaveOverlay("app", map[string]any{"env": map[string]any{"T": "1"}})
-	if err != nil || path != e.config("overlays/app.json") {
-		t.Fatalf("overlay at %s (%v)", path, err)
-	}
-	if o, _, _ := files.Overlay("app"); o["env"].(map[string]any)["T"] != "1" {
-		t.Errorf("overlay reads %v", o)
-	}
-	if o, _, err := files.Overlay("none"); o != nil || err != nil {
-		t.Errorf("a missing overlay reads %v (%v)", o, err)
-	}
-	if dropped, err := files.DropOverlay("app"); err != nil || dropped != path || fileExists(path) {
-		t.Errorf("dropped %q (%v)", dropped, err)
-	}
-	if dropped, err := files.DropOverlay("app"); err != nil || dropped != "" {
-		t.Errorf("dropping a missing overlay gives %q (%v)", dropped, err)
 	}
 }

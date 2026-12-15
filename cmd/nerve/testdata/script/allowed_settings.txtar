@@ -1,16 +1,16 @@
 # A Brain holds only allowed settings: nerve's own, and those its
-# allowedSettings adds, which nerve allow add and rm change. Any other goes
-# to the local overlay. What an allowed setting holds is the user's to judge.
+# allowedSettings adds, which nerve allow add and rm change. Any other is
+# refused: the user writes it in the checkout's settings file, where nerve
+# keeps it. What an allowed setting holds is the user's to judge.
 
 exec nerve init brain
 cd proj
 exec nerve project add app
 
-exec nerve setting set statusLine.command '~/bin/line'
-stdout '^overlay  statusLine.command set in .*overlays/app.json: not an allowed setting: run nerve allow add statusLine.command to share it$'
+! exec nerve setting set statusLine.command '~/bin/line'
+stderr '^error: statusLine.command is not an allowed setting: run nerve allow add statusLine.command, or write it in .claude/settings.local.json yourself, where nerve keeps it as a personal setting$'
 ! grep statusLine $HOME/brain/brain.json
 
-exec nerve setting rm statusLine.command
 exec nerve allow add statusLine mcpServers
 stdout '^allowed  statusLine$'
 stdout '^pushed   the Brain at [0-9a-f]{7}: nerve: allow statusLine, mcpServers$'

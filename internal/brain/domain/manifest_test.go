@@ -118,9 +118,9 @@ func TestRefusalsRefuseASettingNoListAllows(t *testing.T) {
 		}}},
 	}
 
-	want := "common.settings.includeCoAuthoredBy: not an allowed setting: run nerve allow add includeCoAuthoredBy, or run nerve setting rm --common on it, then nerve setting set per project, which keeps it in the local overlay\n" +
-		"common.settings.statusLine.command: not an allowed setting: run nerve allow add statusLine.command, or run nerve setting rm --common on it, then nerve setting set per project, which keeps it in the local overlay\n" +
-		"projects.app.settings.permissions.additionalDirectories: not an allowed setting: run nerve allow add permissions.additionalDirectories, or run nerve setting rm --project app on it, then nerve setting set --project app, which keeps it in the local overlay"
+	want := "common.settings.includeCoAuthoredBy: not an allowed setting: run nerve allow add includeCoAuthoredBy, or take it out with nerve setting rm --common includeCoAuthoredBy\n" +
+		"common.settings.statusLine.command: not an allowed setting: run nerve allow add statusLine.command, or take it out with nerve setting rm --common statusLine.command\n" +
+		"projects.app.settings.permissions.additionalDirectories: not an allowed setting: run nerve allow add permissions.additionalDirectories, or take it out with nerve setting rm --project app permissions.additionalDirectories"
 	if got := refusals(m); got != want {
 		t.Errorf("problems are\n%s\nwant\n%s", got, want)
 	}

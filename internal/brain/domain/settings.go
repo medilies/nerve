@@ -22,12 +22,11 @@ const BrainPlaceholder = "{{brain}}"
 
 // Want is what a project's settings.local.json should hold: common settings,
 // then the project's, then what nerve adds for its plugins, hooks and
-// session report, then the local overlay; {{brain}} filled in.
-func Want(m Manifest, p *Project, reportCmd string, overlay map[string]any, brainDir string) map[string]any {
+// session report; {{brain}} filled in.
+func Want(m Manifest, p *Project, reportCmd string, brainDir string) map[string]any {
 	want := Merge(nil, m.Common)
 	want = Merge(want, p.Settings)
 	want = Merge(want, Generated(m, p, reportCmd))
-	want = Merge(want, overlay)
 	return FillBrain(want, brainDir).(map[string]any)
 }
 

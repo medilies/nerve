@@ -415,7 +415,7 @@ func (m Manifest) Refusals() []Problem {
 	add := func(key, why string) {
 		p = append(p, Problem{Path: ManifestFile, Key: key, Detail: why})
 	}
-	settings := func(where, fix string, s map[string]any) {
+	settings := func(where, flag string, s map[string]any) {
 		l := Leaves(s)
 		for _, k := range SortedKeys(l) {
 			why := m.SettingRefusal(k, l[k])
@@ -426,16 +426,15 @@ func (m Manifest) Refusals() []Problem {
 				add(where+Dotted(k), why+": "+ShareNerves)
 				continue
 			}
-			add(where+Dotted(k), why+": run nerve allow add "+ShellWord(Dotted(k))+", or "+fix)
+			add(where+Dotted(k), why+": run nerve allow add "+ShellWord(Dotted(k))+", or take it out with nerve setting rm "+flag+" "+ShellWord(Dotted(k)))
 		}
 		for _, f := range Misfits(s) {
 			add(where+f.Key, f.Detail)
 		}
 	}
-	settings("common.settings.", "run nerve setting rm --common on it, then nerve setting set per project, which keeps it in the local overlay", m.Common)
+	settings("common.settings.", "--common", m.Common)
 	for _, name := range SortedKeys(m.Projects) {
-		pr := m.Projects[name]
-		settings("projects."+name+".settings.", "run nerve setting rm --project "+name+" on it, then nerve setting set --project "+name+", which keeps it in the local overlay", pr.Settings)
+		settings("projects."+name+".settings.", "--project "+name, m.Projects[name].Settings)
 	}
 	return p
 }

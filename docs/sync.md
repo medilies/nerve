@@ -59,13 +59,12 @@ one command:
     the checkout, before it links anything, until you fix it by hand.
 - **Writes `.claude/settings.local.json`**: common settings, then the
   project's, then its plugins (`enabledPlugins`), hooks and the session
-  report's hook, then the local overlay. Objects merge key by key,
-  arrays are joined without repeats, and anything else in a later layer
-  wins. It writes them over [drift](#drift), and keeps personal
-  settings, as [below](#personal-settings). nerve
-  writes the file in its own form: keys sorted, and numbers as JSON
-  writes them. A file nerve makes is readable by you only, since the
-  overlay may hold secrets.
+  report's hook. Objects merge key by key, arrays are joined without
+  repeats, and anything else in a later layer wins. It writes them over
+  [drift](#drift), and keeps personal settings, as
+  [below](#personal-settings). nerve writes the file in its own form:
+  keys sorted, and numbers as JSON writes them. A file nerve makes is
+  readable by you only, since you may keep secrets in it.
 - **Unlists a checkout** that is gone, on a full sync, or whose project
   left the Brain.
 - **Reports what it did.**

@@ -31,8 +31,8 @@ const (
 	// anyone: a new file gets 0644 less the umask, as os.WriteFile gives,
 	// and an existing one keeps its mode.
 	anyone access = iota
-	// mine: a new file is for the user only, 0600, since it may hold a
-	// local overlay's secrets; an existing one keeps its mode.
+	// mine: a new file is for the user only, 0600, since the user may keep
+	// secrets in it; an existing one keeps its mode.
 	mine
 	// private: for the user only whatever the umask: the file 0600, and the
 	// folders it makes 0700. This machine's files may hold secrets.

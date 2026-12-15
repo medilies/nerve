@@ -1,7 +1,6 @@
 package app_test
 
 import (
-	"errors"
 	"strings"
 	"testing"
 
@@ -25,20 +24,18 @@ func TestSetSettingInTheProjectOrCommon(t *testing.T) {
 	contains(t, r, `set      brain.json (project app): permissions.deny = ["Cron"]`, `set      brain.json (common): model = "opus"`)
 }
 
-func TestSetSettingSendsASettingNoListAllowsToTheOverlay(t *testing.T) {
-	e := newEnv(t)
-	e.listed("app", "/w/app")
-	r := &recorder{}
+func TestSetSettingRefusesASettingNoListAllows(t *testing.T) {
+	for _, common := range []bool{false, true} {
+		e := newEnv(t)
+		e.listed("app", "/w/app")
+		r := &recorder{}
 
-	e.must(r, e.app.SetSetting(target("/w/app"), "statusLine.command", "~/bin/line", false, r))
+		err := e.app.SetSetting(target("/w/app"), "statusLine.command", "~/bin/line", common, r)
 
-	if e.project("app").Settings != nil || e.brain.saves != 0 {
-		t.Errorf("a setting no list allows reached the Brain")
-	}
-	contains(t, r, "overlay  statusLine.command set in /cfg/nerve/overlays/app.json: not an allowed setting: run nerve allow add statusLine.command to share it")
-	err := e.app.SetSetting(target("/w/app"), "statusLine.command", "~/bin/line", true, &recorder{})
-	if err == nil || !strings.Contains(err.Error(), "statusLine.command is not an allowed setting: run nerve allow add statusLine.command") {
-		t.Errorf("got %v, want common refused", err)
+		want := "statusLine.command is not an allowed setting: run nerve allow add statusLine.command, or write it in .claude/settings.local.json yourself, where nerve keeps it as a personal setting"
+		if err == nil || err.Error() != want || e.brain.saves != 0 || len(r.events) > 0 {
+			t.Errorf("common %v: got %v, %d saves, events:\n%s", common, err, e.brain.saves, r)
+		}
 	}
 }
 
@@ -148,29 +145,6 @@ func TestAddSettingAddsOneItemToAList(t *testing.T) {
 	}
 }
 
-func TestRemoveSettingTakesItFromTheOverlayToo(t *testing.T) {
-	e := newEnv(t)
-	e.listed("app", "/w/app")
-	e.listed("other", "/w/other")
-	e.machine.overlays["app"] = map[string]any{"env": map[string]any{"FOO": "bar"}}
-	e.machine.overlays["other"] = map[string]any{"env": map[string]any{"FOO": "baz", "KEEP": "x"}}
-	r := &recorder{}
-
-	e.must(r, e.app.RemoveSetting(target("/w/app"), "env.FOO", false, false, r))
-
-	if _, ok := e.machine.overlays["app"]; ok {
-		t.Errorf("the emptied overlay is kept: %v", e.machine.overlays["app"])
-	}
-	contains(t, r, "dropped  setting env.FOO from the local overlay of project app")
-	e.must(r, e.app.RemoveSetting(target("/w"), "env.FOO", false, true, r))
-	if got := jsonText(e.machine.overlays["other"]); got != `{"env":{"KEEP":"x"}}` {
-		t.Errorf("other's overlay is %s", got)
-	}
-	if e.brain.saves != 0 {
-		t.Errorf("removing from overlays changed the Brain")
-	}
-}
-
 func TestRemoveSettingEverywhereRevokesIt(t *testing.T) {
 	e := newEnv(t)
 	e.brain.m.Common = map[string]any{"permissions": map[string]any{"deny": []any{"NotebookEdit", "Cron"}}}
@@ -198,24 +172,6 @@ func TestRemoveSettingEverywhereRevokesIt(t *testing.T) {
 	}
 }
 
-func TestRemoveSettingReportsWhatItSavedBeforeAFailure(t *testing.T) {
-	e := newEnv(t)
-	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
-	e.machine.overlays["app"] = map[string]any{"model": "haiku"}
-	e.machine.fail["DropOverlay"] = errors.New("overlays: read-only")
-	r := &recorder{}
-
-	err := e.app.RemoveSetting(target("/w/app"), "model", false, false, r)
-
-	if err == nil || e.project("app").Settings != nil {
-		t.Errorf("got %v, project settings %v", err, e.project("app").Settings)
-	}
-	contains(t, r, "dropped  setting model from project app")
-	if strings.Contains(r.String(), "local overlay") {
-		t.Errorf("reports a removal it did not save:\n%s", r)
-	}
-}
-
 func TestSetSettingKeepsNoRepeatInAListInTheBrain(t *testing.T) {
 	e := newEnv(t)
 	e.listed("app", "/w/app")
@@ -227,51 +183,14 @@ func TestSetSettingKeepsNoRepeatInAListInTheBrain(t *testing.T) {
 	}
 }
 
-func TestSetSettingInTheBrainDropsTheOverlaysValueThatWouldWin(t *testing.T) {
-	e := newEnv(t)
-	e.listed("app", "/w/app")
-	e.brain.m.AllowedSettings = []string{"statusLine"}
-	e.machine.overlays["app"] = map[string]any{"statusLine": map[string]any{"command": "x", "padding": int64(1)}}
-	r := &recorder{}
-
-	e.must(r, e.app.SetSetting(target("/w/app"), "statusLine.command", "y", false, r))
-
-	if got := jsonText(e.machine.overlays["app"]); got != `{"statusLine":{"padding":1}}` {
-		t.Errorf("overlay is %s, want only the key set in the Brain dropped", got)
-	}
-	contains(t, r, `set      brain.json (project app): statusLine.command = "y"`, "dropped  setting statusLine.command from the local overlay of project app")
-}
-
-func TestSetSettingInTheBrainDropsAnOverlayValueAboveTheKey(t *testing.T) {
-	e := newEnv(t)
-	e.listed("app", "/w/app")
-	e.brain.m.AllowedSettings = []string{"statusLine"}
-	e.machine.overlays["app"] = map[string]any{"statusLine": "x"}
-
-	e.must(&recorder{}, e.app.SetSetting(target("/w/app"), "statusLine.command", "y", false, &recorder{}))
-
-	if _, ok := e.machine.overlays["app"]; ok {
-		t.Errorf("overlay is %s, want it gone with the value that would win", jsonText(e.machine.overlays["app"]))
-	}
-}
-
 func TestSetSettingNamesHowToShareAPluginOrAHook(t *testing.T) {
 	e := newEnv(t)
 	e.listed("app", "/w/app")
 	r := &recorder{}
 
-	e.must(r, e.app.SetSetting(target("/w/app"), `enabledPlugins."x@y"`, true, false, r))
+	err := e.app.SetSetting(target("/w/app"), `enabledPlugins."x@y"`, true, false, r)
 
-	contains(t, r, `overlay  enabledPlugins.x@y set in /cfg/nerve/overlays/app.json: not an allowed setting: share a plugin with nerve plugin add, a hook in hooks`)
-}
-
-func TestSetSettingInCommonNamesTheKeyAndWhy(t *testing.T) {
-	e := newEnv(t)
-	e.listed("app", "/w/app")
-
-	err := e.app.SetSetting(target("/w/app"), "apiKeyHelper", "x", true, &recorder{})
-
-	if want := "apiKeyHelper is not an allowed setting: run nerve allow add apiKeyHelper, or set it per project, where it goes to the local overlay"; err == nil || err.Error() != want {
+	if want := "enabledPlugins.x@y is not an allowed setting: share a plugin with nerve plugin add, a hook in hooks"; err == nil || err.Error() != want {
 		t.Errorf("got %v, want %q", err, want)
 	}
 }
@@ -311,51 +230,6 @@ func TestSetSettingRefusesAnythingButAListOfTextAtOneOfNervesLists(t *testing.T)
 	}
 	if e.brain.saves != 0 {
 		t.Errorf("saved the Brain")
-	}
-}
-
-func TestSetSettingInCommonDropsTheValueEveryOverlayHeldForIt(t *testing.T) {
-	e := newEnv(t)
-	e.listed("app", "/w/app")
-	e.listed("web", "/w/web")
-	e.machine.overlays["app"] = map[string]any{"model": "sonnet", "statusLine": "x"}
-	e.machine.overlays["web"] = map[string]any{"model": "haiku"}
-	r := &recorder{}
-
-	e.must(r, e.app.SetSetting(target("/w/app"), "model", "opus", true, r))
-
-	if got := jsonText(e.machine.overlays["app"]); got != `{"statusLine":"x"}` {
-		t.Errorf("app's overlay is %s", got)
-	}
-	if _, kept := e.machine.overlays["web"]; kept {
-		t.Errorf("web's overlay is %s", jsonText(e.machine.overlays["web"]))
-	}
-}
-
-func TestSetSettingWhoseOverlaySaveFailsChangesNothing(t *testing.T) {
-	e := newEnv(t)
-	e.listed("app", "/w/app")
-	e.machine.fail["SaveOverlay"] = errors.New("overlays: read-only")
-	r := &recorder{}
-
-	err := e.app.SetSetting(target("/w/app"), "env.TOKEN", "abc", false, r)
-
-	if err == nil || e.brain.saves != 0 || e.machine.overlays["app"] != nil || len(r.events) > 0 {
-		t.Errorf("got %v, saves %d, overlay %v, events:\n%s", err, e.brain.saves, e.machine.overlays["app"], r)
-	}
-}
-
-func TestASettingWhoseOverlayCannotBeReadChangesNothing(t *testing.T) {
-	for _, common := range []bool{false, true} {
-		e := newEnv(t)
-		e.listed("app", "/w/app")
-		e.machine.fail["Overlay"] = errors.New("/cfg/nerve/overlays/app.json: invalid character: fix it by hand")
-
-		err := e.app.SetSetting(target("/w/app"), "model", "opus", common, &recorder{})
-
-		if err == nil || !strings.Contains(err.Error(), "fix it by hand") || len(e.brain.manifestPushes) > 0 {
-			t.Errorf("common %v: got %v, pushed %q", common, err, e.brain.manifestPushes)
-		}
 	}
 }
 

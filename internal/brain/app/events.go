@@ -33,9 +33,8 @@ const (
 	EvLinked       = "linked"           // Path now links to Target
 	EvRemoved      = "removed"          // a link or file at Path that nerve made
 	EvWrote        = "wrote"            // Path
-	EvKept         = "kept"             // Path, which nerve made, is left for the user; Detail says why
 	EvSetting      = "setting"          // Key at Path went from Local to Brain
-	EvDrift        = "drift"            // Key at Path changed outside the Brain, from Brain to Local, which the next sync overwrites; with Item, that item of the list; Detail "local overlay" when the overlay gives it
+	EvDrift        = "drift"            // Key at Path changed outside the Brain, from Brain to Local, which the next sync overwrites; with Item, that item of the list
 	EvPersonal     = "personal"         // Key at Path holds Local, or with Item that item of the list, which the Brain does not set: kept
 	EvProblem      = "problem"          // Detail is wrong with Path (at Key)
 	EvOK           = "ok"               // Detail
@@ -50,8 +49,7 @@ const (
 	EvPushed       = "pushed"           // the Brain at Path pushed Target to its upstream; Detail is the commit's message, if it made one
 	EvBrain        = "brain"            // Path is the machine's Brain checkout; Detail its state
 	EvAdded        = "added"            // Item joined Project
-	EvDropped      = "dropped"          // Item left Project, or its local overlay when Detail says so
-	EvOverlay      = "overlay"          // Key went to the local overlay at Path; Detail says why
+	EvDropped      = "dropped"          // Item left Project
 	EvProject      = "project"          // Project; Detail describes it
 	EvCheckout     = "checkout"         // Path belongs to Project; Detail its sync state
 	EvItem         = "item"             // Item of Project; Detail says where it comes from
@@ -80,8 +78,6 @@ func (e Event) line() string {
 		return fmt.Sprintf("linked   %s -> %s", e.Path, e.Target)
 	case EvRemoved, EvWrote:
 		return fmt.Sprintf("%-8s %s", e.Kind, e.Path)
-	case EvKept:
-		return fmt.Sprintf("kept     %s: %s", e.Path, e.Detail)
 	case EvSetting:
 		switch {
 		case e.Local == "unset":
@@ -91,17 +87,10 @@ func (e Event) line() string {
 		}
 		return fmt.Sprintf("set      %s%s = %s (was %s)", at(e.Path), e.Key, e.Brain, e.Local)
 	case EvDrift:
-		from := "the Brain"
-		if e.Detail != "" {
-			from = "the " + e.Detail
+		if e.Item != "" {
+			return fmt.Sprintf("drift    %s%s lacks %s here, which the Brain has", at(e.Path), e.Key, e.Item)
 		}
-		switch {
-		case e.Item != "" && e.Local != "unset":
-			return fmt.Sprintf("drift    %s%s has %s here, not in %s", at(e.Path), e.Key, e.Item, from)
-		case e.Item != "":
-			return fmt.Sprintf("drift    %s%s lacks %s here, which %s has", at(e.Path), e.Key, e.Item, from)
-		}
-		return fmt.Sprintf("drift    %s%s is %s here, %s in %s", at(e.Path), e.Key, e.Local, e.Brain, from)
+		return fmt.Sprintf("drift    %s%s is %s here, %s in the Brain", at(e.Path), e.Key, e.Local, e.Brain)
 	case EvPersonal:
 		if e.Item != "" {
 			return fmt.Sprintf("personal %s%s has %s: kept, the Brain does not set it", at(e.Path), e.Key, e.Item)
@@ -167,15 +156,10 @@ func (e Event) line() string {
 	case EvAdded:
 		return fmt.Sprintf("added    %s to project %s", e.Item, e.Project)
 	case EvDropped:
-		switch {
-		case e.Detail != "":
-			return fmt.Sprintf("dropped  %s from the %s of project %s", e.Item, e.Detail, e.Project)
-		case e.Project == "":
+		if e.Project == "" {
 			return fmt.Sprintf("dropped  %s from common", e.Item)
 		}
 		return fmt.Sprintf("dropped  %s from project %s", e.Item, e.Project)
-	case EvOverlay:
-		return fmt.Sprintf("overlay  %s set in %s: %s", e.Key, e.Path, e.Detail)
 	case EvProject:
 		return fmt.Sprintf("project  %s: %s", e.Project, e.Detail)
 	case EvCheckout:

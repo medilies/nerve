@@ -37,9 +37,9 @@ nowhere else.
   project here. `--dry-run` shows the same, and moves no pin. See
   [sources](docs/brain.md#brainjson).
 - **Only allowed settings in the Brain.** It holds the settings nerve
-  allows, and those you allow. Any other setting goes to a local overlay
-  that never leaves the machine. What you allow is yours to keep free of
-  secrets.
+  allows, and those you allow. Write any other in the checkout's settings
+  file yourself: nerve keeps it there. What you allow is yours to keep
+  free of secrets.
 - **Ask Claude.** In a listed project, `/nerve` says where things stand,
   and does the rest with you: "use my Go stack here".
 
@@ -140,7 +140,7 @@ command.
 
 ## Documentation
 
-- [The Brain](docs/brain.md): `brain.json`, projects, sources, hooks, common settings, this machine, overlays
+- [The Brain](docs/brain.md): `brain.json`, projects, sources, hooks, common settings, this machine
 - [Syncing](docs/sync.md): what sync writes, push, the session report, drift, revoking, the team's own
 - [Glossary](GLOSSARY.md): the words nerve uses
 - [Decisions](docs/adr/) and [what is left out](docs/backlog.md)

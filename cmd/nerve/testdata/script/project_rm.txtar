@@ -1,7 +1,7 @@
 # Removing a project takes out the links and settings nerve made, a setting
 # the checkout had before as the Brain sets it included, and keeps its
-# folders, even empty, what else the checkout had before, what the user set
-# since, and the local overlay, which may hold a secret.
+# folders, even empty, what else the checkout had before, and what the user
+# set since.
 
 exec nerve init brain
 cd proj
@@ -11,20 +11,16 @@ exec nerve project add app
 stdout '^personal .*/proj/.claude/settings.local.json: outputStyle = "terse": kept, the Brain does not set it$'
 stdout '^personal .*/proj/.claude/settings.local.json: env.TOKEN = "x": kept, the Brain does not set it$'
 exec nerve skill add go-stack
-exec nerve setting set env.API_KEY x
-stdout '^overlay  env.API_KEY set in '
 exec nerve sync --here
 ! stdout '^personal '
 # The user's own, since the sync.
 replace .claude/settings.local.json '"model": "opus"' '"spinnerTipsEnabled": false, "model": "opus"'
 
 exec nerve project rm app
-stdout '^kept     .*/overlays/app.json: the local overlay of project app may hold what is nowhere else: delete it once you no longer need it$'
 
 exists .claude/skills
 ! grep nerve .git/info/exclude
 cmp .claude/settings.local.json $HOME/want-settings
-grep API_KEY $NERVE_CONFIG/overlays/app.json
 ! grep app $HOME/brain/brain.json
 
 -- proj/.claude/settings.local.json --

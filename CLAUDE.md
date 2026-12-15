@@ -19,7 +19,7 @@ If your output contradicts an ADR in `docs/adr/`, say so explicitly rather than 
 ## Environment
 
 - `go.mod` is the source of truth for the Go version (`go 1.26.0`). CI reads it through setup-go's `go-version-file`.
-- No database. The Brain is a git repo with `brain.json` at its root. This machine's file, local overlays and state live under `os.UserConfigDir()/nerve/`, read and written through the ports in `app`.
+- No database. The Brain is a git repo with `brain.json` at its root. This machine's file and state live under `os.UserConfigDir()/nerve/`, read and written through the ports in `app`.
 
 ## Tests
 

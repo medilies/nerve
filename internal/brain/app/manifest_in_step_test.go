@@ -119,11 +119,10 @@ func TestACommandWhosePushFailsChangesNothing(t *testing.T) {
 	}
 }
 
-func TestASettingThatGoesToTheOverlayPushesNothing(t *testing.T) {
+func TestARefusedSettingPushesNothing(t *testing.T) {
 	e := brainEnv(t)
-	r := e.must(&recorder{}, nil)
-	e.must(r, e.app.SetSetting(target("/w/app"), "theme", "dark", false, r))
-	if len(e.brain.manifestPushes) != 0 || e.brain.saves != 0 {
+	err := e.app.SetSetting(target("/w/app"), "theme", "dark", false, &recorder{})
+	if err == nil || len(e.brain.manifestPushes) != 0 || e.brain.saves != 0 {
 		t.Errorf("manifestPushes %q", e.brain.manifestPushes)
 	}
 }

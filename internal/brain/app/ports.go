@@ -88,18 +88,13 @@ type FileChange struct {
 }
 
 // Machine is what this machine keeps and the Brain never holds: the machine
-// file, local overlays, and what nerve last did.
+// file, and what nerve last did.
 type Machine interface {
 	Load() (domain.Machine, error)
 	Save(domain.Machine) error
 	// Create writes a new machine file, refusing to replace one, and
 	// returns its path.
 	Create(domain.Machine) (string, error)
-	Overlay(project string) (settings map[string]any, path string, err error)
-	SaveOverlay(project string, settings map[string]any) (path string, err error)
-	// DropOverlay deletes a project's local overlay, returning its path, or
-	// "" when it had none.
-	DropOverlay(project string) (path string, err error)
 	// State is what nerve last did to the checkout at dir; an error
 	// wrapping ErrUnreadable when its file cannot be read.
 	State(dir string) (domain.TreeState, error)

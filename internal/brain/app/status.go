@@ -136,16 +136,12 @@ func (a App) treeStatus(m domain.Manifest, name string, p *domain.Project, dir s
 	if err != nil {
 		return err
 	}
-	overlay, _, err := a.Machine.Overlay(name)
-	if err != nil {
-		return err
-	}
 	path := settingsPath(dir)
 	current, err := a.Trees.ReadSettings(path)
 	if err != nil {
 		return err
 	}
-	rc := domain.Reconcile(current, st.Settings, domain.Want(m, p, cmd, overlay, a.Brain.Root()))
+	rc := domain.Reconcile(current, st.Settings, domain.Want(m, p, cmd, a.Brain.Root()))
 	pending += len(rc.Changes)
 	e := Event{Kind: EvCheckout, Path: dir, Project: name, Detail: syncState(st, a.Brain.Head())}
 	switch {
@@ -166,7 +162,7 @@ func (a App) treeStatus(m domain.Manifest, name string, p *domain.Project, dir s
 	for _, e := range events {
 		r.Add(e)
 	}
-	site := driftSite{path: path, project: name, here: here, common: m.Common, settings: p.Settings, overlay: overlay}
+	site := driftSite{path: path, project: name, here: here, common: m.Common, settings: p.Settings}
 	for _, c := range rc.Drift {
 		r.Add(site.event(c))
 	}

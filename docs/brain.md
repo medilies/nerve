@@ -121,12 +121,12 @@ A Brain holds only allowed settings, and everything under them:
 `check`, `sync` and `push` refuse any other setting, and a value of
 one nerve allows that does not fit, as `setting set` and `setting add`
 do.
-`setting set` and `setting add` put it in the project's local overlay
-instead; with `--common`, they refuse it.
+Write any other setting in the checkout's `.claude/settings.local.json`
+yourself: nerve keeps it there as a personal setting.
 
 What an allowed setting holds is yours to judge: nerve does not look for
 secrets in it. A Brain may be public, so keep secrets, home paths and
-anything identifying in a local overlay.
+anything identifying in the checkout's settings file.
 
 ## This machine
 
@@ -155,16 +155,6 @@ checkout. nerve rewrites the file when it changes it.
 }
 ```
 
-- **Local overlays**, `overlays/<project>.json`, hold a project's
-  settings the Brain does not allow. nerve puts them there on its own
-  when you set one. You may also write in one what the Brain refuses, such as
-  `null`. They never leave the machine, so set them again on each
-  one.
-  - Setting a key in the Brain drops the overlay's value for it, which
-    would win: with `--common`, from every overlay on this machine.
-  - `nerve setting rm` removes a key from the overlay too.
-  - `nerve project rm` keeps the project's overlay, and says where it
-    is: delete it once you no longer need what it holds.
 - **State**, under `state/`, is what nerve last did to each working
   tree, never kept in the project.
 

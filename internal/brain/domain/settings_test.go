@@ -293,7 +293,7 @@ func TestMergeLaysObjectsJoinsArraysAndLetsLaterValuesWin(t *testing.T) {
 	}
 }
 
-func TestWantLaysCommonProjectNerveAndOverlay(t *testing.T) {
+func TestWantLaysCommonProjectAndNerve(t *testing.T) {
 	m := domain.Manifest{
 		Common: obj(t, `{"model": "opus", "permissions": {"deny": ["NotebookEdit"]}}`),
 		Hooks:  map[string]domain.Hook{"fmt": {Event: "PostToolUse", Matcher: "Edit", Command: "{{brain}}/hooks/fmt.sh"}},
@@ -304,12 +304,12 @@ func TestWantLaysCommonProjectNerveAndOverlay(t *testing.T) {
 		Plugins:  []string{"gopls@claude-plugins-official"},
 	}
 
-	got := domain.Want(m, p, "nerve status --hook", obj(t, `{"model": "haiku"}`), "/b")
+	got := domain.Want(m, p, "nerve status --hook", "/b")
 
 	want := `{"enabledPlugins":{"gopls@claude-plugins-official":true},` +
 		`"hooks":{"PostToolUse":[{"hooks":[{"command":"/b/hooks/fmt.sh","type":"command"}],"matcher":"Edit"}],` +
 		`"SessionStart":[{"hooks":[{"command":"nerve status --hook","type":"command"}]}]},` +
-		`"model":"haiku","permissions":{"deny":["NotebookEdit","Cron"]}}`
+		`"model":"sonnet","permissions":{"deny":["NotebookEdit","Cron"]}}`
 	if text(got) != want {
 		t.Errorf("want is\n%s\nnot\n%s", text(got), want)
 	}

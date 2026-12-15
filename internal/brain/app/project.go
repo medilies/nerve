@@ -112,8 +112,7 @@ func syncState(st domain.TreeState, head string) string {
 
 // RemoveProject cleans the project's working trees on this machine, drops
 // it from the Brain, then unlists its checkouts here; other machines clean
-// theirs at their next sync. Its local overlay is kept, and said where: it
-// may hold what exists nowhere else, such as a secret.
+// theirs at their next sync.
 func (a App) RemoveProject(name string, r Reporter) error {
 	if !domain.NamePattern.MatchString(name) {
 		return fmt.Errorf("no project %q: a project's name is lowercase words joined by hyphens", name)
@@ -134,10 +133,6 @@ func (a App) RemoveProject(name string, r Reporter) error {
 		}
 	}
 	listed := slices.ContainsFunc(l.machine.Checkouts, func(c domain.Checkout) bool { return c.Project == name })
-	overlay, overlayPath, err := a.Machine.Overlay(name)
-	if err != nil {
-		return err
-	}
 	if !inBrain && !listed && len(trees) == 0 {
 		return fmt.Errorf("no project %q here or in the Brain", name)
 	}
@@ -178,7 +173,7 @@ func (a App) RemoveProject(name string, r Reporter) error {
 		r.Add(Event{Kind: EvProject, Project: name, Detail: "dropped from " + domain.ManifestFile})
 	}
 	for _, dir := range trees {
-		if err := a.adopt(l.m, p, overlay, dir, r); err != nil {
+		if err := a.adopt(l.m, p, dir, r); err != nil {
 			return fmt.Errorf("%s: %w: nerve sync cleans it", dir, err)
 		}
 		if err := a.clean(dir, "project "+name+" removed", r); err != nil {
@@ -191,9 +186,6 @@ func (a App) RemoveProject(name string, r Reporter) error {
 			return err
 		}
 	}
-	if overlay != nil {
-		r.Add(Event{Kind: EvKept, Path: overlayPath, Detail: "the local overlay of project " + name + " may hold what is nowhere else: delete it once you no longer need it"})
-	}
 	return nil
 }
 
@@ -205,7 +197,7 @@ func (a App) RemoveProject(name string, r Reporter) error {
 // is linked was synced: in any other, the links and settings are the
 // user's. A third-party skill's link is left, since its folder cannot be
 // told from another one.
-func (a App) adopt(m domain.Manifest, p *domain.Project, overlay map[string]any, dir string, r Reporter) error {
+func (a App) adopt(m domain.Manifest, p *domain.Project, dir string, r Reporter) error {
 	st, err := a.state(dir, r)
 	if err != nil || len(st.Links) > 0 || st.Settings != nil || !a.Trees.Exists(dir) {
 		return err
@@ -219,7 +211,7 @@ func (a App) adopt(m domain.Manifest, p *domain.Project, overlay map[string]any,
 		return err
 	}
 	st.Links = links
-	st.Settings = domain.Want(m, p, cmd, overlay, a.Brain.Root())
+	st.Settings = domain.Want(m, p, cmd, a.Brain.Root())
 	return a.Machine.SaveState(st)
 }
 

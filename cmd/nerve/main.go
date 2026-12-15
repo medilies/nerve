@@ -53,8 +53,8 @@ const usage = `usage: nerve <command>
 
   setting set <key> <value>    set a setting in the project (--common: in common, for every project); value is JSON or text
   setting add <key> <value>    add one item to a list setting in the project (--common: in common)
-  setting rm <key>[=<value>]   remove a setting, or one item of a list, from the project and its local overlay
-                               (--common: from common; --all: from common, every project and their overlays)
+  setting rm <key>[=<value>]   remove a setting, or one item of a list, from the project
+                               (--common: from common; --all: from common and every project)
 
   allow add <key>...           let the Brain hold settings keys nerve does not allow itself (allowedSettings)
   allow rm <key>...            take keys out of allowedSettings, once the Brain's settings no longer hold them

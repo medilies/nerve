@@ -24,7 +24,7 @@ var labels = map[string]string{
 	app.EvLinked: made, app.EvWrote: made, app.EvAdded: made, app.EvPushed: made,
 	app.EvBrainSynced: made, app.EvSynced: made, app.EvPinned: made, app.EvOK: made, app.EvAllowed: made,
 	app.EvRemoved: takeOut, app.EvDropped: takeOut, app.EvCleaned: takeOut, app.EvDisallowed: takeOut,
-	app.EvDrift: look, app.EvPersonal: look, app.EvKept: look, app.EvOverlay: look,
+	app.EvDrift: look, app.EvPersonal: look,
 	app.EvUnlisted: look, app.EvBrainSkipped: look, app.EvChanged: look, app.EvNote: look,
 	app.EvProblem: wrong,
 	app.EvBrain:   info, app.EvProject: info, app.EvCheckout: info, app.EvItem: info, app.EvTip: info,

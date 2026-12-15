@@ -63,12 +63,11 @@ func TestSyncWritesTheProjectsSettings(t *testing.T) {
 	p := e.listed("app", "/w/app")
 	e.brain.m.Common = map[string]any{"permissions": map[string]any{"deny": []any{"NotebookEdit"}}}
 	p.Settings = map[string]any{"model": "opus"}
-	e.machine.overlays["app"] = map[string]any{"env": map[string]any{"TOKEN": "x"}}
 
 	r := e.must(e.sync("/w/app", app.SyncOptions{}))
 
 	got := jsonText(e.settings("/w/app"))
-	want := `{"env":{"TOKEN":"x"},"hooks":{"SessionStart":[{"hooks":[{"command":"nerve status --hook","type":"command"}]}]},"model":"opus","permissions":{"deny":["NotebookEdit"]}}`
+	want := `{"hooks":{"SessionStart":[{"hooks":[{"command":"nerve status --hook","type":"command"}]}]},"model":"opus","permissions":{"deny":["NotebookEdit"]}}`
 	if got != want {
 		t.Errorf("settings are\n%s\nwant\n%s", got, want)
 	}

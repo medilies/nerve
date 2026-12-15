@@ -81,7 +81,7 @@ func TestWriteFileKeepsTheFilesMode(t *testing.T) {
 
 func TestATempFileHasItsFilesModeBeforeItHoldsAnything(t *testing.T) {
 	e := newTestEnv(t)
-	path := e.path("app/overlay.json")
+	path := e.path("app/settings.json")
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestWriteFileLeavesTheFilesBesideIt(t *testing.T) {
 func TestAPrivateFileIsForTheUserOnlyWhateverTheUmask(t *testing.T) {
 	e := newTestEnv(t)
 	defer syscall.Umask(syscall.Umask(0o022))
-	path := e.path("cfg/nerve/overlays/app.json")
+	path := e.path("cfg/nerve/config.json")
 	e.write(path, "{}") // as an earlier nerve left it: 0644
 
 	if err := replace(path, []byte("{}"), private); err != nil {

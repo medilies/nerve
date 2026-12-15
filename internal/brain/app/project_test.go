@@ -20,9 +20,6 @@ func TestAddProjectListsTheCheckoutAndRecordsNoneOfItsSettings(t *testing.T) {
 	if got := e.project("app"); got == nil || got.Settings != nil {
 		t.Errorf("project is %+v, want an empty entry", got)
 	}
-	if got, ok := e.machine.overlays["app"]; ok {
-		t.Errorf("overlay is %s, want none", jsonText(got))
-	}
 	if got := e.machine.machine.Checkouts; len(got) != 1 || got[0] != (domain.Checkout{Path: "/w/app", Project: "app"}) {
 		t.Errorf("checkouts are %v", got)
 	}
@@ -120,7 +117,6 @@ func TestRemoveProjectCleansItsTreesAndDropsIt(t *testing.T) {
 	p := e.listed("app", "/w/app")
 	p.Skills, p.Settings = []string{"go-stack"}, map[string]any{"model": "opus"}
 	e.listed("other", "/w/other")
-	e.machine.overlays["app"] = map[string]any{"env": map[string]any{"TOKEN": "x"}}
 	e.must(e.sync("/w", appSyncAll()))
 	r := &recorder{}
 
@@ -140,14 +136,10 @@ func TestRemoveProjectCleansItsTreesAndDropsIt(t *testing.T) {
 	if got := e.trees.excludes["/w/app"]; got != nil {
 		t.Errorf("the exclude block is left: %v", got)
 	}
-	if _, ok := e.machine.overlays["app"]; !ok {
-		t.Errorf("the local overlay is gone, and what it held with it")
-	}
 	if _, ok := e.trees.links["/w/other/.claude/skills/nerve"]; !ok {
 		t.Errorf("another project was cleaned")
 	}
-	contains(t, r, "cleaned  /w/app: project app removed", "project  app: dropped from brain.json",
-		"kept     /cfg/nerve/overlays/app.json: the local overlay of project app may hold what is nowhere else: delete it once you no longer need it")
+	contains(t, r, "cleaned  /w/app: project app removed", "project  app: dropped from brain.json")
 	if err := e.app.RemoveProject("app", &recorder{}); err == nil {
 		t.Errorf("removing it again passed")
 	}
@@ -221,12 +213,9 @@ func TestRemovingAProjectWhoseBrainSaveFailsKeepsItsCheckoutListed(t *testing.T)
 
 func TestRemoveProjectRefusesANameThatIsAPath(t *testing.T) {
 	e := newEnv(t)
-	e.machine.overlays["../../victim"] = map[string]any{"x": "y"} // a file of the user's that the name reaches
 
-	err := e.app.RemoveProject("../../victim", &recorder{})
-
-	if _, kept := e.machine.overlays["../../victim"]; err == nil || !kept {
-		t.Errorf("got %v, and the file the name reaches was removed: %v", err, !kept)
+	if err := e.app.RemoveProject("../../victim", &recorder{}); err == nil {
+		t.Errorf("removed a project named as a path")
 	}
 }
 

@@ -139,17 +139,6 @@ func TestSetSettingWritesItInTheCheckoutHere(t *testing.T) {
 	}
 }
 
-func TestSetSettingInTheOverlayWritesItInTheCheckoutHere(t *testing.T) {
-	e := brainEnv(t)
-	r := &recorder{}
-
-	e.must(r, e.app.SetSetting(target("/w/app"), "statusLine.command", "line", false, r))
-
-	if got := jsonText(e.settings("/w/app")["statusLine"]); got != `{"command":"line"}` {
-		t.Errorf("statusLine here is %s", got)
-	}
-}
-
 func TestRemoveSettingTakesItOutOfTheCheckoutHere(t *testing.T) {
 	e := brainEnv(t)
 	e.must(&recorder{}, e.app.SetSetting(target("/w/app"), "model", "opus", false, &recorder{}))

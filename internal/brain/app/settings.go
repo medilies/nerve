@@ -33,8 +33,7 @@ func settingKey(key string) ([]string, error) {
 }
 
 // SetSetting sets a value in the target project's entry, or with common in
-// common. A setting the Brain does not allow goes to the project's local
-// overlay instead.
+// common. It refuses a setting the Brain does not allow.
 func (a App) SetSetting(ref ProjectRef, key string, v any, common bool, r Reporter) error {
 	return a.changeSetting(ref, key, v, common, false, r, func(obj map[string]any, path []string) (map[string]any, error) {
 		obj, err := domain.SetPath(obj, path, v)
@@ -46,8 +45,7 @@ func (a App) SetSetting(ref ProjectRef, key string, v any, common bool, r Report
 }
 
 // AddSetting adds one item to the list at key in the target project's entry,
-// or with common in common. A setting the Brain does not allow goes to the
-// project's local overlay instead.
+// or with common in common. It refuses a setting the Brain does not allow.
 func (a App) AddSetting(ref ProjectRef, key string, item any, common bool, r Reporter) error {
 	return a.changeSetting(ref, key, item, common, true, r, func(obj map[string]any, path []string) (map[string]any, error) {
 		obj, added, err := domain.AddPath(obj, path, item)
@@ -64,7 +62,7 @@ func (a App) AddSetting(ref ProjectRef, key string, item any, common bool, r Rep
 // errAlready is a list that holds the item already: nothing to save.
 var errAlready = errors.New("already there")
 
-// changeSetting changes the settings of a project, its overlay, or common,
+// changeSetting changes the settings of a project or common,
 // as change does to one of them, and reports it, then syncs the listed
 // checkout around the working directory when the change reaches it; item
 // says change adds to a list.
@@ -120,132 +118,39 @@ func (a App) changeOneSetting(ref ProjectRef, key string, v any, common, item bo
 		}
 		return fmt.Sprintf("set %s in %s", shown, where)
 	}
-	why := l.m.SettingRefusal(k, v)
-	report := func(where string, before, after map[string]any, err error) error {
-		if errors.Is(err, errAlready) {
-			r.Add(Event{Kind: EvOK, Detail: fmt.Sprintf("%s already holds %s in %s", shown, domain.ShowValue(v), where)})
-			return nil
-		}
+	switch why := l.m.SettingRefusal(k, v); {
+	case why == "":
+	case domain.WrittenByNerve(k):
+		return fmt.Errorf("%s is %s: %s", shown, why, domain.ShareNerves)
+	default:
+		return fmt.Errorf("%s is %s: run nerve allow add %s, or write it in %s yourself, where nerve keeps it as a personal setting", shown, why, domain.ShellWord(shown), domain.LocalSettings)
+	}
+	where, settings := "common", &l.m.Common
+	if !common {
+		project, p, err := a.project(l, ref)
 		if err != nil {
 			return err
 		}
-		r.Add(Event{Kind: EvSetting, Path: where, Key: shown, Local: showAt(before, path), Brain: showAt(after, path)})
-		return nil
+		where, settings = "project "+project, &p.Settings
 	}
-	if common {
-		switch {
-		case why == "":
-		case domain.WrittenByNerve(k):
-			return fmt.Errorf("%s is %s: %s, or set it per project, where it goes to the local overlay", key, why, domain.ShareNerves)
-		default:
-			return fmt.Errorf("%s is %s: run nerve allow add %s, or set it per project, where it goes to the local overlay", key, why, domain.ShellWord(domain.Dotted(k)))
-		}
-		// Every overlay the change drops a value from reads, before any
-		// change is pushed.
-		for _, project := range domain.SortedKeys(l.m.Projects) {
-			if _, _, err := a.Machine.Overlay(project); err != nil {
-				return err
-			}
-		}
-		before := l.m.Common
-		after, err := change(copySettings(before), path)
-		if err == nil && showAt(before, path) == showAt(after, path) {
-			err = errAlready
-		}
-		if err == nil {
-			l.m.Common = after
-			err = a.pushManifest(l.m, message("common"), r)
-		}
-		saved := err == nil
-		if err := report(domain.ManifestFile+" (common)", before, after, err); err != nil || !saved {
-			return err
-		}
-		for _, project := range domain.SortedKeys(l.m.Projects) {
-			if err := a.dropOverlaid(project, path, item, r); err != nil {
-				return err
-			}
-		}
-		return nil
-	}
-	project, p, err := a.project(l, ref)
-	if err != nil {
-		return err
-	}
-	if why != "" {
-		overlay, file, err := a.Machine.Overlay(project)
-		if err != nil {
-			return err
-		}
-		after, err := change(copySettings(overlay), path)
-		if err == nil {
-			file, err = a.Machine.SaveOverlay(project, after)
-		}
-		if err != nil {
-			return report(file, nil, nil, err)
-		}
-		if domain.WrittenByNerve(k) {
-			why += ": " + domain.ShareNerves
-		} else {
-			why += ": run nerve allow add " + domain.ShellWord(domain.Dotted(k)) + " to share it"
-		}
-		r.Add(Event{Kind: EvOverlay, Project: project, Key: shown, Path: file, Detail: why})
-		return nil
-	}
-	if _, _, err := a.Machine.Overlay(project); err != nil { // read before any change is pushed
-		return err
-	}
-	before := p.Settings
+	before := *settings
 	after, err := change(copySettings(before), path)
 	if err == nil && showAt(before, path) == showAt(after, path) {
 		err = errAlready
 	}
-	if err == nil {
-		p.Settings = after
-		err = a.pushManifest(l.m, message("project "+project), r)
+	file := domain.ManifestFile + " (" + where + ")"
+	if errors.Is(err, errAlready) {
+		r.Add(Event{Kind: EvOK, Detail: fmt.Sprintf("%s already holds %s in %s", shown, domain.ShowValue(v), file)})
+		return nil
 	}
-	saved := err == nil
-	if err := report(domain.ManifestFile+" (project "+project+")", before, after, err); err != nil || !saved {
-		return err
-	}
-	return a.dropOverlaid(project, path, item, r)
-}
-
-// dropOverlaid takes out of a project's local overlay the value that would
-// win over one just set in the Brain at path: a value at path or above it,
-// except a list that a list item joins.
-func (a App) dropOverlaid(project string, path []string, item bool, r Reporter) error {
-	overlay, _, err := a.Machine.Overlay(project)
 	if err != nil {
 		return err
 	}
-	at := overlay
-	for i, key := range path {
-		v, ok := at[key]
-		if !ok {
-			return nil
-		}
-		sub, isObj := v.(map[string]any)
-		_, isList := v.([]any)
-		last := i == len(path)-1
-		switch {
-		case !last && isObj:
-			at = sub
-			continue
-		case last && item && isList:
-			return nil
-		}
-		domain.RemovePath(overlay, path[:i+1], nil, false)
-		if len(overlay) == 0 {
-			_, err = a.Machine.DropOverlay(project)
-		} else {
-			_, err = a.Machine.SaveOverlay(project, overlay)
-		}
-		if err != nil {
-			return err
-		}
-		r.Add(Event{Kind: EvDropped, Project: project, Item: "setting " + domain.Dotted(domain.LeafKey(path[:i+1])), Detail: "local overlay"})
-		return nil
+	*settings = after
+	if err := a.pushManifest(l.m, message(where), r); err != nil {
+		return err
 	}
+	r.Add(Event{Kind: EvSetting, Path: file, Key: shown, Local: showAt(before, path), Brain: showAt(after, path)})
 	return nil
 }
 
@@ -274,8 +179,7 @@ func copySettings(s map[string]any) map[string]any {
 }
 
 // RemoveSetting removes a key, or with key=value one item of a list, from
-// the target project and its local overlay, from common, or from common,
-// every project and their local overlays on this machine.
+// the target project, from common, or from common and every project.
 func (a App) RemoveSetting(ref ProjectRef, arg string, common, all bool, r Reporter) error {
 	if err := onePlace(ref.Project, common, all); err != nil {
 		return err
@@ -308,43 +212,24 @@ func (a App) removeSetting(ref ProjectRef, arg string, common, all bool, r Repor
 	}
 	type layer struct {
 		project  string // "" for common
-		overlay  bool
 		settings *map[string]any
 	}
 	var layers []layer
-	overlays := map[string]*map[string]any{}
-	addProject := func(name string, p *domain.Project) error {
-		layers = append(layers, layer{name, false, &p.Settings})
-		o, _, err := a.Machine.Overlay(name)
-		if err != nil {
-			return err
-		}
-		overlays[name] = &o
-		layers = append(layers, layer{name, true, &o})
-		return nil
-	}
 	if all || common {
-		layers = append(layers, layer{"", false, &l.m.Common})
+		layers = append(layers, layer{"", &l.m.Common})
 	}
 	if all {
 		for _, name := range domain.SortedKeys(l.m.Projects) {
-			if err := addProject(name, l.m.Projects[name]); err != nil {
-				return err
-			}
+			layers = append(layers, layer{name, &l.m.Projects[name].Settings})
 		}
 	} else if !common {
 		name, p, err := a.project(l, ref)
 		if err != nil {
 			return err
 		}
-		if err := addProject(name, p); err != nil {
-			return err
-		}
+		layers = append(layers, layer{name, &p.Settings})
 	}
-	// Each change is reported once saved, so a save that fails leaves no
-	// change unreported.
-	var inBrain []Event
-	inOverlay := map[string]Event{}
+	var dropped []Event
 	for _, ly := range layers {
 		if *ly.settings == nil || !domain.RemovePath(*ly.settings, path, item, hasValue) {
 			continue
@@ -352,15 +237,9 @@ func (a App) removeSetting(ref ProjectRef, arg string, common, all bool, r Repor
 		if len(*ly.settings) == 0 {
 			*ly.settings = nil
 		}
-		e := Event{Kind: EvDropped, Project: ly.project, Item: "setting " + shown}
-		if ly.overlay {
-			e.Detail = "local overlay"
-			inOverlay[ly.project] = e
-		} else {
-			inBrain = append(inBrain, e)
-		}
+		dropped = append(dropped, Event{Kind: EvDropped, Project: ly.project, Item: "setting " + shown})
 	}
-	if len(inBrain)+len(inOverlay) == 0 {
+	if len(dropped) == 0 {
 		where := "common"
 		switch {
 		case all:
@@ -373,33 +252,18 @@ func (a App) removeSetting(ref ProjectRef, arg string, common, all bool, r Repor
 		}
 		return fmt.Errorf("no %s holds %s", where, shown)
 	}
-	if len(inBrain) > 0 {
-		where := "common"
-		switch {
-		case all:
-			where = "common and every project"
-		case !common:
-			where = "project " + layers[0].project
-		}
-		if err := a.pushManifest(l.m, fmt.Sprintf("remove %s from %s", shown, where), r); err != nil {
-			return err
-		}
-		for _, e := range inBrain {
-			r.Add(e)
-		}
+	where := "common"
+	switch {
+	case all:
+		where = "common and every project"
+	case !common:
+		where = "project " + layers[0].project
 	}
-	for _, name := range domain.SortedKeys(inOverlay) {
-		o := *overlays[name]
-		var err error
-		if o == nil {
-			_, err = a.Machine.DropOverlay(name)
-		} else {
-			_, err = a.Machine.SaveOverlay(name, o)
-		}
-		if err != nil {
-			return err
-		}
-		r.Add(inOverlay[name])
+	if err := a.pushManifest(l.m, fmt.Sprintf("remove %s from %s", shown, where), r); err != nil {
+		return err
+	}
+	for _, e := range dropped {
+		r.Add(e)
 	}
 	return nil
 }

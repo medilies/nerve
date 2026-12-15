@@ -227,19 +227,6 @@ func TestStatusCountsAListedSkillThatIsNotLinkedAsWaiting(t *testing.T) {
 	contains(t, r, "checkout /w/app (app): synced at aaaaaaa; 1 change waits: nerve sync --here")
 }
 
-func TestStatusSaysDriftFromTheOverlayIsTheOverlays(t *testing.T) {
-	e := newEnv(t)
-	e.listed("app", "/w/app")
-	e.machine.overlays["app"] = map[string]any{"model": "opus"}
-	e.must(e.sync("/w/app", app.SyncOptions{}))
-	e.trees.settings["/w/app/.claude/settings.local.json"]["model"] = "sonnet"
-	r := &recorder{}
-
-	e.must(r, e.app.Status(target("/w/app"), r))
-
-	contains(t, r, `drift    /w/app/.claude/settings.local.json: model is "sonnet" here, "opus" in the local overlay`)
-}
-
 func TestStatusCountsWhatWaitsForASync(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("go-stack")

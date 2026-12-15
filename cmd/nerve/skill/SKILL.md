@@ -15,7 +15,7 @@ nerve acts only when told. `nerve sync` makes the Brain its remote's, then carri
 - Stop and ask only when:
   - their words fit more than one reading. They are not commands: "update my Brain" may mean moving pins, cleaning a list, or syncing. Read them in context, such as what you just offered, and name each option in plain words.
   - a command drops or overwrites: `-f`, `project rm`, `rm --all`. Say what it loses.
-  - a value going into the Brain looks secret, or names the user or this machine. The Brain may be public, and nerve does not look for secrets: such a value belongs in the overlay.
+  - a value going into the Brain looks secret, or names the user or this machine. The Brain may be public, and nerve does not look for secrets: such a value belongs in the checkout's `.claude/settings.local.json`, written by hand, where nerve keeps it.
 - Never run a command that pushes, such as `update` without `--dry-run`, `setting`, `skill add`, `allow` or `project rm`, unless the user asked for that change.
 - A line that needs action ends with the commands that resolve it, and an error names the commands that settle it. Offer those.
 
@@ -40,7 +40,7 @@ agents/<name>.md    # own agents
 hooks/<script>      # scripts hooks run, as {{brain}}/hooks/<script>
 ```
 
-An entry of `projects` lists `skills`, `agents`, `hooks`, `plugins` and `settings`. `common.settings` reach every project; nothing else does. The project's settings are laid: common, then the project, then what nerve adds for plugins, hooks and the session report, then the local overlay, a file in nerve's config folder that never leaves the machine.
+An entry of `projects` lists `skills`, `agents`, `hooks`, `plugins` and `settings`. `common.settings` reach every project; nothing else does. The project's settings are laid: common, then the project, then what nerve adds for plugins, hooks and the session report.
 
 Never edit what nerve writes: `settings.local.json` and the links. Change the Brain through the CLI.
 
@@ -57,11 +57,11 @@ A command that acts on one project, such as `skill add` or `setting set`, acts o
 | `nerve push [<message>]` | Commit everything in the Brain, such as a new own skill, then push it. With no message, nerve writes one. When the remote has commits too, it refuses; `-f` overwrites the remote's: ask first. |
 | `nerve project add [<name>]` | List this checkout, a worktree included, as a project named after its repo or `<name>`, then sync it. Settings it already has stay as personal settings, but where the Brain sets them, the Brain's values replace them. |
 | `nerve project ls` | The Brain's projects, and their checkouts on this machine. |
-| `nerve project rm <name>` | Clean its checkouts here, and drop it from the Brain. Its overlay stays. Ask first. |
+| `nerve project rm <name>` | Clean its checkouts here, and drop it from the Brain. Ask first. |
 | `nerve skill add\|rm <name>...`, `agent …`, `hook …`, `plugin add\|rm <plugin>@<marketplace>...` | Change what the project lists, several names of one kind in one push, then sync this checkout. `rm --all` takes them out of every project. |
-| `nerve setting set <key> <value>` | Value is JSON or text. `--common` for every project. A setting the Brain does not allow goes to the project's overlay on its own; with `--common`, nerve refuses it. A setting nerve allows takes only a value Claude Code takes there; the error says what fits. A key that holds a dot or `=` goes in double quotes: `enabledPlugins."x@y.z"`. |
-| `nerve setting add <key> <value>` | Add one item to a list, such as `permissions.allow`. `--common` and the overlay as for `set`. |
-| `nerve setting rm <key>[=<value>]` | Remove a key, or one item of a list, from the project and its overlay. `--common` from common; `--all` from common and every project. |
+| `nerve setting set <key> <value>` | Value is JSON or text. `--common` for every project. nerve refuses a setting the Brain does not allow: offer `nerve allow add`, or write it in the checkout's `.claude/settings.local.json`, where nerve keeps it. A setting nerve allows takes only a value Claude Code takes there; the error says what fits. A key that holds a dot or `=` goes in double quotes: `enabledPlugins."x@y.z"`. |
+| `nerve setting add <key> <value>` | Add one item to a list, such as `permissions.allow`. `--common` and refusals as for `set`. |
+| `nerve setting rm <key>[=<value>]` | Remove a key, or one item of a list, from the project. `--common` from common; `--all` from common and every project. |
 | `nerve allow add\|rm <key>...` | Add keys to `allowedSettings`, or take them out. |
 | `nerve update [<repo>]` | Show each source's pin and tip, and the files each skill changed; `--diff` adds the whole diff. Then pin and push the tip, and sync this project. `--dry-run` shows the same, and moves no pin. |
 | `nerve check` | Validate the Brain before pushing. |
@@ -76,8 +76,6 @@ When a command that changes `brain.json` refuses, it changes nothing, and its er
 - **`note`**: worth knowing, but not wrong. Offer the command it names.
 - **`synced   the Brain to …, dropping …`**: `sync -f` dropped Brain work not pushed. Say so plainly.
 - **`no sync`**: the Brain was not made its remote's. Say why, and offer to set its upstream or check the remote.
-- **`overlay`**: a setting went to the local overlay, which never leaves the machine, for the reason the line gives.
-- **`kept`**: nerve left a file it made, such as the overlay of a removed project, which may hold a secret. Say where it is; delete it only when the user asks.
 - **`tip`**, **`changed`** and **`same`** from `update`: show one table, a row per skill:
 
   | Skill | Pinned (commit, date) | Tip (commit, date) | Summary |

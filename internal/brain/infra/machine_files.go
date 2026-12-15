@@ -15,7 +15,7 @@ import (
 )
 
 // MachineFiles is what this machine keeps under its config folder: the
-// machine file, local overlays and state.
+// machine file and state.
 type MachineFiles struct {
 	dir string
 }
@@ -134,33 +134,6 @@ func (f MachineFiles) Create(m domain.Machine) (string, error) {
 		return "", fmt.Errorf("%s exists: edit it instead", path)
 	}
 	return path, f.Save(m)
-}
-
-func (f MachineFiles) overlayPath(project string) string {
-	return filepath.Join(f.dir, "overlays", project+".json")
-}
-
-func (f MachineFiles) Overlay(project string) (map[string]any, string, error) {
-	path := f.overlayPath(project)
-	obj, err := readObject(path)
-	return obj, path, err
-}
-
-func (f MachineFiles) SaveOverlay(project string, settings map[string]any) (string, error) {
-	path := f.overlayPath(project)
-	return path, writeObject(path, settings, private)
-}
-
-func (f MachineFiles) DropOverlay(project string) (string, error) {
-	path := f.overlayPath(project)
-	err := os.Remove(path)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return "", nil
-	case err != nil:
-		return "", err
-	}
-	return path, nil
 }
 
 // treeState is a working tree's state as kept on disk.
