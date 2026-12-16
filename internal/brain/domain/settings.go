@@ -525,7 +525,10 @@ func reconcileList(k string, have, prev, goal map[string]any, result, personal m
 	case len(mine) > 0:
 		personal[k] = mine
 	}
-	if hasG || onlyFile || len(kept) > 0 {
+	switch {
+	case onlyFile: // the Brain never touched it: as it is, duplicates included
+		result[k] = h
+	case hasG || len(kept) > 0:
 		result[k] = kept
 	}
 	return drift
@@ -545,7 +548,7 @@ func PersonalKeys(personal map[string]any) (names []string, shown map[string]Cha
 			shown[key] = Change{Key: key, After: ShowValue(l[k])}
 			continue
 		}
-		for _, x := range items {
+		for _, x := range distinct(items) {
 			item := ShowValue(x)
 			name := key + "=" + item
 			names = append(names, name)

@@ -419,3 +419,38 @@ func TestSetSettingForTheUserOfAValueTheBrainHoldsBringsTheUsersFileBack(t *test
 	}
 	contains(t, r, `set      /home/u/.claude/settings.json: model = "opus" (was "sonnet")`)
 }
+
+func TestRemoveSettingForTheUserNamesTheProjectsThatHoldIt(t *testing.T) {
+	e := newEnv(t)
+	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
+	e.listed("web", "/w/web").Settings = map[string]any{"model": "haiku"}
+
+	err := e.app.RemoveSetting(userAt("/w"), "model", &recorder{})
+
+	if want := "the user settings do not hold model, projects app and web do: take it out with nerve setting rm --project app model, or nerve setting rm --project web model"; err == nil || err.Error() != want {
+		t.Errorf("got %v, want %q", err, want)
+	}
+}
+
+func TestRemoveSettingForTheUserNamesTheOneProjectThatHoldsIt(t *testing.T) {
+	e := newEnv(t)
+	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
+
+	err := e.app.RemoveSetting(userAt("/w"), "model", &recorder{})
+
+	if want := "the user settings do not hold model, project app does: take it out with nerve setting rm --project app model"; err == nil || err.Error() != want {
+		t.Errorf("got %v, want %q", err, want)
+	}
+}
+
+func TestRemoveSettingFromAProjectNamesARunnableCommandForAKeyWithALeadingDash(t *testing.T) {
+	e := newEnv(t)
+	e.listed("app", "/w/app")
+	e.brain.m.UserSettings = map[string]any{"-x": "a"}
+
+	err := e.app.RemoveSetting(target("/w/app"), "-x", &recorder{})
+
+	if err == nil || !strings.HasSuffix(err.Error(), "take it out with nerve setting rm --user -- -x") {
+		t.Errorf("got %v", err)
+	}
+}

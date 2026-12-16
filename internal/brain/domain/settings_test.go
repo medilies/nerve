@@ -170,7 +170,7 @@ func TestReconcileTakesAnEmptyObjectForNoSetting(t *testing.T) {
 func TestReconcileProperties(t *testing.T) {
 	checkReconcile(t,
 		[]string{"", `1`, `2`, `["p"]`, `["p","q"]`, `{}`, `{"c":1}`},
-		[]string{"", `["p"]`, `["q","p"]`, `[{"h":1},"p"]`})
+		[]string{"", `[]`, `["p"]`, `["q","p"]`, `[{"h":1},"p"]`})
 }
 
 // TestReconcilePropertiesWithNestedKeys checks the same properties on
@@ -296,6 +296,10 @@ func keepsTheFilesOwn(t *testing.T, name string, current, last, want, written ma
 		switch {
 		case replacedWhole(k, prev, goal):
 			continue
+		case isList && len(list) == 0 && !inWant && !inLast:
+			if _, ok := kept[k]; !ok {
+				t.Fatalf("%s: dropped the file's own empty list %s", name, domain.Dotted(k))
+			}
 		case isList && (!inWant || wantIsList) && (!inLast || lastIsList):
 			for _, x := range list {
 				if !hasItem(lastList, x) && !hasItem(wantList, x) && !hasItem(keptList, x) {
@@ -684,5 +688,28 @@ func TestMisfitsLeaveWhatClaudeCodeTakes(t *testing.T) {
 	}
 	if got := domain.Misfits(obj(t, `{"attribution": false}`)); len(got) > 0 {
 		t.Errorf("attribution false: got %v", got)
+	}
+}
+
+func TestReconcileLeavesAListOnlyTheFileHasAsItIsDuplicatesIncluded(t *testing.T) {
+	current := obj(t, `{"a": ["x", "x"], "b": 1}`)
+	want := obj(t, `{"b": 2}`)
+
+	first := domain.Reconcile(current, nil, want)
+	second := domain.Reconcile(first.Result, first.Next, want)
+
+	if got := text(first.Result["a"]); got != `["x","x"]` {
+		t.Errorf("the file's list became %s", got)
+	}
+	if text(first.Personal) != text(second.Personal) {
+		t.Errorf("personal went from %s to %s", text(first.Personal), text(second.Personal))
+	}
+}
+
+func TestPersonalKeysNamesARepeatedItemOnce(t *testing.T) {
+	names, _ := domain.PersonalKeys(obj(t, `{"a": ["x", "x"]}`))
+
+	if len(names) != 1 || names[0] != `a="x"` {
+		t.Errorf("names are %q", names)
 	}
 }

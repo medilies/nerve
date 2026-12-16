@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/medilies/nerve/internal/brain/domain"
 )
@@ -239,10 +240,10 @@ func (a App) RemoveSetting(ref ProjectRef, arg string, r Reporter) error {
 	}
 	if *settings == nil || !domain.RemovePath(*settings, path, item, hasValue) {
 		if u := copySettings(l.m.UserSettings); !ref.User && u != nil && domain.RemovePath(u, path, item, hasValue) {
-			return fmt.Errorf("%s does not hold %s, the user settings do: take it out with nerve setting rm --user %s", place(project), shown, domain.ShellWord(arg))
+			return fmt.Errorf("%s does not hold %s, the user settings do: take it out with %s", place(project), shown, settingCommand("rm", "--user", []string{arg}))
 		}
 		if ref.User {
-			return fmt.Errorf("the user settings do not hold %s", shown)
+			return notInUser(l.m, shown, arg, path, item, hasValue)
 		}
 		return fmt.Errorf("no %s holds %s", place(project), shown)
 	}
@@ -254,4 +255,24 @@ func (a App) RemoveSetting(ref ProjectRef, arg string, r Reporter) error {
 	}
 	r.Add(Event{Kind: EvDropped, Project: project, Item: "setting " + shown})
 	return a.syncSetting(ref, here, l.m, r)
+}
+
+// notInUser says the user settings do not hold shown, and names the
+// projects that do, with the command that takes it out of each.
+func notInUser(m domain.Manifest, shown, arg string, path []string, item any, hasValue bool) error {
+	var names, cmds []string
+	for _, name := range domain.SortedKeys(m.Projects) {
+		if s := copySettings(m.Projects[name].Settings); s != nil && domain.RemovePath(s, path, item, hasValue) {
+			names = append(names, name)
+			cmds = append(cmds, settingCommand("rm", "--project "+name, []string{arg}))
+		}
+	}
+	switch len(names) {
+	case 0:
+		return fmt.Errorf("the user settings do not hold %s", shown)
+	case 1:
+		return fmt.Errorf("the user settings do not hold %s, project %s does: take it out with %s", shown, names[0], cmds[0])
+	}
+	who := strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1]
+	return fmt.Errorf("the user settings do not hold %s, projects %s do: take it out with %s", shown, who, strings.Join(cmds, ", or "))
 }
