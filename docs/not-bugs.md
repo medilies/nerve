@@ -36,12 +36,16 @@ Behaviour a review may take for a bug, kept on purpose. A review lists what it f
 - **`main.go` ignores the machine file's load error in `onMachine`.** Every use case loads it again and reports it.
 - **After a sync that kept a third-party skill at its old pin**, offline say, `status` shows the checkout synced. The sync reported the problem, and the next one relinks it.
 - **`push` with no git identity leaves the Brain's files staged**, behind git's own message. Staging loses nothing, and the next `push` commits them.
+- **A folder at `state/user.json` fails `setting set --user` after its push.** Only nerve writes in `state/`, and the error names the path.
 
 ## Settings
 
 - **Sync and status print personal, drifted and overwritten values as they are**, in their lines and the commands that keep them. They are the user's own, in their own checkout, and the session report shows them only to the user.
 - **`project rm` takes out a value the checkout had before nerve, when the Brain sets it the same.** nerve keeps no record of what a file held before it. See [ADR 0018](adr/0018-sync-overwrites-drift.md).
 - **A full sync leaves `~/.claude/settings.json` unread while the Brain holds no user settings, and never wrote any there**, even when it is a link. nerve has nothing to write there.
+- **With a user state it cannot read, `status` says `state unknown until nerve sync` and does not look at the user's file**, even when it is a link. What nerve wrote there is unknown until a sync starts the state again, and that sync reports the file.
+- **A settings file that is blank, or holds only `null`, is read as holding no setting**, and a sync writes its settings there. People edit such files, and it holds nothing to lose.
+- **`Reconciliation` holds both `Next` and `Write`.** `Write` also covers a file that is gone, and `Next` feeds the state.
 - **A refused `setting set` or `setting add` does not sync the checkout.** It changes nothing, so there is nothing to sync.
 - **A hook's event is not checked.** Claude Code adds events; a list in nerve would refuse a new one. See the [backlog](backlog.md).
 - **A suggested `nerve allow add` names the setting's own key**, such as `mcpServers.db.headers.X-Api-Key`, not a wider one. Only where needed: allowing more is the user's choice.
@@ -79,3 +83,5 @@ Behaviour a review may take for a bug, kept on purpose. A review lists what it f
 - **The open-bug machinery has no users**: the `[bugs]` script condition, `NERVE_OPEN_BUGS`, `openBug`. CLAUDE.md's test rule relies on it.
 - **The exclude lock and fetch lock tests wait 200 ms.** Showing that a second run cannot get in needs a wait, and a working lock never fails it.
 - **Some fakes never fail or follow links**, such as `Load`, `State` and `Locate`. No bug hides behind them; the adapters' own tests cover those paths.
+- **`TestSyncOverwritesDriftAndSaysWhatItWas` does not assert the closing `synced` line.** `TestASyncReplacesAStateItCannotRead` does.
+- **`TestAStateFromAnOlderNerveIsReadWithoutTheKeysItNoLongerHas` asserts both `State` and `States`.** It is one behaviour, an old state that reads, through both readers.
