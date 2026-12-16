@@ -46,6 +46,7 @@ Behaviour a review may take for a bug, kept on purpose. A review lists what it f
 - **With a user state it cannot read, `status` says `state unknown until nerve sync` and does not look at the user's file**, even when it is a link. What nerve wrote there is unknown until a sync starts the state again, and that sync reports the file.
 - **A settings file that is blank, or holds only `null`, is read as holding no setting**, and a sync writes its settings there. People edit such files, and it holds nothing to lose.
 - **`Reconciliation` holds both `Next` and `Write`.** `Write` also covers a file that is gone, and `Next` feeds the state.
+- **`EvDropped` with an empty `Project` means the user settings**, while syncing the user's file has its own event kinds. One kind prints both lines, `dropped … from project` and `dropped … from user settings`.
 - **A refused `setting set` or `setting add` does not sync the checkout.** It changes nothing, so there is nothing to sync.
 - **A hook's event is not checked.** Claude Code adds events; a list in nerve would refuse a new one. See the [backlog](backlog.md).
 - **A suggested `nerve allow add` names the setting's own key**, such as `mcpServers.db.headers.X-Api-Key`, not a wider one. Only where needed: allowing more is the user's choice.
