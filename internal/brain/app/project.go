@@ -9,9 +9,10 @@ import (
 	"github.com/medilies/nerve/internal/brain/domain"
 )
 
-// AddProject lists the checkout around dir as project name, or the one its
-// repo's origin remote names, adding an empty entry for a new project, then
-// syncs the checkout. A checkout sync would refuse, it refuses and changes
+// AddProject lists the checkout around dir as project name, adding an empty
+// entry for a new project, then syncs the checkout. With no name, it is the
+// project the checkout is listed under already, else the one its repo's
+// origin remote names. A checkout sync would refuse, it refuses and changes
 // nothing.
 func (a App) AddProject(dir, name string, r Reporter) error {
 	t, err := a.Trees.Locate(dir)
@@ -20,6 +21,15 @@ func (a App) AddProject(dir, name string, r Reporter) error {
 	}
 	if filepath.Clean(t.Top) == filepath.Clean(a.Brain.Root()) {
 		return fmt.Errorf("%s is the Brain's checkout, not a project's: run nerve project add in a project", t.Top)
+	}
+	if name == "" {
+		machine, err := a.Machine.Load()
+		if err != nil {
+			return err
+		}
+		if c, ok := machine.CheckoutAt(t.Top); ok {
+			name = c.Project
+		}
 	}
 	if name == "" {
 		remote, err := a.Trees.Origin(t.Top)

@@ -122,6 +122,18 @@ func TestAllowRmRefusesAKeyNotListed(t *testing.T) {
 	}
 }
 
+func TestAllowRmQuotesAProjectNameThatHoldsADot(t *testing.T) {
+	e := newEnv(t)
+	e.brain.m.AllowedSettings = []string{"statusLine"}
+	e.listed("acme/node.js", "/w/node").Settings = map[string]any{"statusLine": map[string]any{"command": "x"}}
+
+	err := e.app.RemoveAllowedSettings([]string{"statusLine"}, &recorder{})
+
+	if want := `projects."acme/node.js".settings.statusLine.command holds it: nerve setting rm --project acme/node.js statusLine.command first`; err == nil || err.Error() != want {
+		t.Errorf("got %v, want %q", err, want)
+	}
+}
+
 func TestAllowRmRefusesAKeyAProjectsSettingsHold(t *testing.T) {
 	e := newEnv(t)
 	e.brain.m.AllowedSettings = []string{"statusLine"}

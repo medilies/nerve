@@ -154,6 +154,15 @@ func TestCheckRefusesASourceSkillMissingAtItsPin(t *testing.T) {
 	}
 }
 
+func TestCheckQuotesAProjectNameThatHoldsADot(t *testing.T) {
+	e := newEnv(t)
+	e.listed("acme/node.js", "/w/node").Skills = []string{"ghost"}
+
+	if out := check(t, e); !strings.Contains(out, `projects."acme/node.js": the Brain has no skill "ghost"`) {
+		t.Errorf("check says:\n%s", out)
+	}
+}
+
 func TestCheckRefusesItemsTheBrainCannotGive(t *testing.T) {
 	for kind, want := range map[string]string{
 		"skill":  `projects.acme/app: the Brain has no skill "ghost"`,

@@ -59,6 +59,22 @@ func TestAddProjectFromAWorktreeListsTheWorktree(t *testing.T) {
 	}
 }
 
+func TestAddProjectWithNoNameInAListedCheckoutSaysSoAndSyncsIt(t *testing.T) {
+	e := newEnv(t)
+	e.listed("me/alone", "/w/alone") // named by hand: no origin
+	e.listed("acme/old", "/w/moved")
+	e.trees.origins["/w/moved/.git"] = "git@github.com:acme/new.git" // its repo renamed since
+
+	for dir, project := range map[string]string{"/w/alone": "me/alone", "/w/moved": "acme/old"} {
+		r := &recorder{}
+		e.must(r, e.app.AddProject(dir, "", r))
+		contains(t, r, "checkout "+dir+" ("+project+"): already listed", "synced   "+project+" at aaaaaaa in "+dir)
+	}
+	if e.brain.saves != 0 || e.project("acme/new") != nil {
+		t.Errorf("the Brain changed: %d saves, projects %v", e.brain.saves, e.brain.m.Projects)
+	}
+}
+
 func TestAddProjectJoinsAnExistingOneOrRefuses(t *testing.T) {
 	e := newEnv(t)
 	e.listed("acme/app", "/w/app")

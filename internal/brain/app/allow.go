@@ -114,7 +114,7 @@ func stillHeld(m domain.Manifest) error {
 		return err
 	}
 	for _, name := range domain.SortedKeys(m.Projects) {
-		if err := held("projects."+name+".settings.", "--project "+name, m.Projects[name].Settings); err != nil {
+		if err := held(domain.ProjectKey(name)+".settings.", "--project "+name, m.Projects[name].Settings); err != nil {
 			return err
 		}
 	}

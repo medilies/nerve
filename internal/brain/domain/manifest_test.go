@@ -65,6 +65,17 @@ func TestValidateSaysToRenameAProjectNotNamedAfterARepo(t *testing.T) {
 	}
 }
 
+func TestAProjectNameHoldingADotIsQuotedInItsKeyPath(t *testing.T) {
+	m := domain.Manifest{Projects: map[string]*domain.Project{"acme/node.js": {Settings: map[string]any{"a": nil}}}}
+	if err := m.Validate(); err == nil || !strings.Contains(err.Error(), `brain.json: projects."acme/node.js".settings.a: settings cannot hold null`) {
+		t.Errorf("got %v", err)
+	}
+	m.Projects["acme/node.js"].Settings = map[string]any{"bogus": true}
+	if got := refusals(m); !strings.Contains(got, `projects."acme/node.js".settings.bogus: not an allowed setting`) || !strings.Contains(got, "nerve setting rm --project acme/node.js bogus") {
+		t.Errorf("refusals are:\n%s", got)
+	}
+}
+
 func TestDescribeSumsUpAProject(t *testing.T) {
 	m := domain.Manifest{}
 	p := &domain.Project{Skills: []string{"a", "b"}, Hooks: []string{"h"}, Settings: map[string]any{"model": "opus"}}

@@ -34,6 +34,10 @@ func CheckProjectName(name string) error {
 	return nil
 }
 
+// ProjectKey is where a project's entry is in brain.json, as Dotted shows
+// a path: a name that holds a dot in double quotes.
+func ProjectKey(name string) string { return Dotted(LeafKey([]string{"projects", name})) }
+
 // hasDotPart says whether a part of path is . or .., which name no folder
 // or repo of their own.
 func hasDotPart(path string) bool {
@@ -303,7 +307,7 @@ func (m Manifest) Validate() error {
 		if err := CheckProjectName(name); err != nil {
 			return fmt.Errorf("%s: %w: rename it by hand", ManifestFile, err)
 		}
-		if at := nullAt("projects."+name+".settings.", p.Settings); at != "" {
+		if at := nullAt(ProjectKey(name)+".settings.", p.Settings); at != "" {
 			return fmt.Errorf("%s: %s: settings cannot hold null: nerve setting rm removes a setting", ManifestFile, at)
 		}
 		for _, kind := range ItemKinds {
@@ -438,7 +442,7 @@ func (m Manifest) Refusals() []Problem {
 	settings := func(project string, s map[string]any) {
 		where, rm := "user.settings.", "nerve setting rm --user "
 		if project != "" {
-			where, rm = "projects."+project+".settings.", "nerve setting rm --project "+project+" "
+			where, rm = ProjectKey(project)+".settings.", "nerve setting rm --project "+project+" "
 		}
 		l := Leaves(s)
 		for _, k := range SortedKeys(l) {
