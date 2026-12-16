@@ -27,7 +27,7 @@ func (LocalTrees) Locate(dir string) (domain.Tree, error) {
 			return domain.Tree{}, fmt.Errorf("%s: no such folder", dir)
 		}
 		// git's reason says which: no repo here, or one it cannot read.
-		return domain.Tree{}, fmt.Errorf("git finds no working tree around %s: %w", dir, err)
+		return domain.Tree{}, fmt.Errorf("git finds no working tree: %w", err)
 	}
 	common, err := git(dir, "rev-parse", "--path-format=absolute", "--git-common-dir")
 	if err != nil {

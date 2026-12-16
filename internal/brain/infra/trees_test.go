@@ -47,7 +47,7 @@ func TestLocateFindsAWorktreeAndItsRepo(t *testing.T) {
 	if got, _ := w.Locate(app); got.Top != app {
 		t.Errorf("located %+v in the main checkout", got)
 	}
-	if _, err := w.Locate(e.home); err == nil || !strings.HasPrefix(err.Error(), "git finds no working tree around "+e.home+": ") || !strings.Contains(err.Error(), "not a git repository") {
+	if _, err := w.Locate(e.home); err == nil || !strings.HasPrefix(err.Error(), "git finds no working tree: ") || !strings.Contains(err.Error(), "not a git repository") {
 		t.Errorf("got %v outside a repo", err)
 	}
 }
