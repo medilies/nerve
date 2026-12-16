@@ -15,7 +15,7 @@ exec git add skills.md
 
 cd $WORK
 ! exec nerve sync --here
-stderr 'not in a git repo'
+stderr '^error: git finds no working tree around .*: fatal: not a git repository'
 exists brain/skills.md
 
 cd proj

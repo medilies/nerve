@@ -554,7 +554,7 @@ func TestAWorktreeGitCannotLocateIsKeptWhileItsProjectIsInTheBrain(t *testing.T)
 	if _, kept := e.machine.states["/w/app-feature"]; err == nil || !kept || e.settings("/w/app-feature") == nil {
 		t.Errorf("got %v, state kept %v, settings %v:\n%s", err, kept, e.settings("/w/app-feature"), r)
 	}
-	contains(t, r, "problem  /w/app-feature: git cannot locate it, so nerve leaves it as it is: not in a git repo: fatal: not a git repository: /nowhere")
+	contains(t, r, "problem  /w/app-feature: git cannot locate it, so nerve leaves it as it is: git finds no working tree around /w/app-feature: fatal: not a git repository: /nowhere")
 }
 
 func TestCleaningAWorktreeGitCannotLocateReportsWhatItLeftInInfoExclude(t *testing.T) {
@@ -768,7 +768,7 @@ func TestAListedCheckoutGitCannotLocateNamesTheFix(t *testing.T) {
 	if err == nil || err.Error() != "1 of 1 checkouts did not sync" {
 		t.Errorf("got %v", err)
 	}
-	contains(t, r, "problem  /w/app: git cannot locate it, so nerve leaves it as it is: not in a git repo: fatal: not a git repository: /nowhere; make it a git repo again, or move the folder away for nerve to unlist it")
+	contains(t, r, "problem  /w/app: git cannot locate it, so nerve leaves it as it is: git finds no working tree around /w/app: fatal: not a git repository: /nowhere; make it a git repo again, or move the folder away for nerve to unlist it")
 }
 
 func TestASyncReplacesAStateItCannotRead(t *testing.T) {

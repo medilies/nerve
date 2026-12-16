@@ -47,7 +47,7 @@ func TestLocateFindsAWorktreeAndItsRepo(t *testing.T) {
 	if got, _ := w.Locate(app); got.Top != app {
 		t.Errorf("located %+v in the main checkout", got)
 	}
-	if _, err := w.Locate(e.home); err == nil || !strings.Contains(err.Error(), "not in a git repo") {
+	if _, err := w.Locate(e.home); err == nil || !strings.HasPrefix(err.Error(), "git finds no working tree around "+e.home+": ") || !strings.Contains(err.Error(), "not a git repository") {
 		t.Errorf("got %v outside a repo", err)
 	}
 }
@@ -439,6 +439,18 @@ func TestSyncExcludeLeavesAnUnchangedBlockUnwritten(t *testing.T) {
 
 	if after, err := os.Stat(exclude); err != nil || !os.SameFile(before, after) {
 		t.Errorf("an unchanged block was written again (%v)", err)
+	}
+}
+
+func TestLocateGivesGitsReasonForARepoItCannotRead(t *testing.T) {
+	e := newTestEnv(t)
+	app := e.repo(e.path("app"))
+	e.write(filepath.Join(app, ".git", "config"), "[core\n")
+
+	_, err := LocalTrees{}.Locate(app)
+
+	if err == nil || !strings.Contains(err.Error(), "bad config line 1") || strings.Contains(err.Error(), "not in a git repo") {
+		t.Errorf("got %v, want git's reason, and no word that it is no repo", err)
 	}
 }
 

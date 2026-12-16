@@ -12,5 +12,3 @@ Target: main. Last reviewed commit: 587dc4b, with no uncommitted changes.
 ## Findings
 
 None open.
-
-- Pre-existing: K1.

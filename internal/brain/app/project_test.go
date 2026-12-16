@@ -103,7 +103,7 @@ func TestAddProjectJoinsAnExistingOneOrRefuses(t *testing.T) {
 			t.Errorf("adding %s: got %v\n%s", name, err, r)
 		}
 	}
-	if err := e.app.AddProject("/elsewhere", "x", &recorder{}); err == nil || !strings.Contains(err.Error(), "not in a git repo") {
+	if err := e.app.AddProject("/elsewhere", "x", &recorder{}); err == nil || !strings.Contains(err.Error(), "git finds no working tree around /elsewhere") {
 		t.Errorf("got %v outside a repo", err)
 	}
 }

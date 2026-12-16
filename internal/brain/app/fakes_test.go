@@ -334,12 +334,12 @@ func (w *fakeTrees) Locate(dir string) (domain.Tree, error) {
 	for _, t := range w.trees {
 		if dir == t.Top || strings.HasPrefix(dir, t.Top+"/") {
 			if w.lost[t.Top] {
-				return domain.Tree{}, errors.New("not in a git repo: fatal: not a git repository: /nowhere")
+				return domain.Tree{}, fmt.Errorf("git finds no working tree around %s: fatal: not a git repository: /nowhere", dir)
 			}
 			return t, nil
 		}
 	}
-	return domain.Tree{}, errors.New("not in a git repo")
+	return domain.Tree{}, fmt.Errorf("git finds no working tree around %s: fatal: not a git repository", dir)
 }
 
 func (w *fakeTrees) Origin(dir string) (string, error) {
