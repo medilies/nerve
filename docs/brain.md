@@ -77,10 +77,11 @@ reasoning is in [ADR 0005](adr/0005-projects-opt-in.md),
   value becomes the Brain's checkout path.
 - **`user.settings`** holds your user settings. A full `nerve sync`
   writes them in `~/.claude/settings.json` on each machine, the only
-  file nerve writes outside a listed project. Skills, agents, hooks and
-  plugins never go there.
-  - Claude Code reads that file in every project, and a project's own
-    value of a setting wins over it.
+  place nerve carries the Brain outside a listed project. Skills,
+  agents, hooks and plugins never go there.
+  - Claude Code reads that file in every project. A project's own value
+    of a setting such as `model` wins over it, and lists such as
+    `permissions.allow` combine.
   - A tool denied there is denied in every project: a project cannot
     allow it again.
 - **`projects`** lists what each project gets, each item once, under a
@@ -107,7 +108,7 @@ A Brain holds only allowed settings, and everything under them:
   | `modelSettings` | an object per model, such as `claude-opus-5-5`, whose `effortLevel` is one of those levels |
   | `cleanupPeriodDays` | a whole number, at least 1 |
   | `permissions.allow`, `permissions.ask`, `permissions.deny`, `enabledMcpjsonServers`, `disabledMcpjsonServers` | a list of text |
-  | `permissions.defaultMode` | `"default"`, `"acceptEdits"`, `"plan"`, `"dontAsk"` or `"manual"`; Claude Code takes `"auto"` and `"bypassPermissions"` only from `~/.claude/settings.json` |
+  | `permissions.defaultMode` | `"default"`, `"acceptEdits"`, `"plan"`, `"dontAsk"` or `"manual"`; Claude Code takes `"auto"` and `"bypassPermissions"` only from `~/.claude/settings.json`, so nerve holds neither, even in `user.settings`: write them there yourself |
   | `attribution` | `false`, or `commit` and `pr` as text and `sessionUrl` as `true` or `false` |
 
 - those `allowedSettings` lists, such as `"statusLine"` or

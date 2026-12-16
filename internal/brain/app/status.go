@@ -164,12 +164,12 @@ func (a App) treeStatus(m domain.Manifest, name string, p *domain.Project, dir s
 	for _, e := range events {
 		r.Add(e)
 	}
-	flag, drop := "", "drop all drift here with nerve sync --here"
+	flag := ""
 	if !here {
-		flag, drop = "--project "+name, "drop all its drift by running nerve sync --here in it"
+		flag = "--project " + name
 	}
 	for _, d := range rc.Drift {
-		r.Add(driftEvent(d, file, flag, drop))
+		r.Add(driftEvent(d, file, flag))
 	}
 	return nil
 }
@@ -178,24 +178,25 @@ func (a App) treeStatus(m domain.Manifest, name string, p *domain.Project, dir s
 // sync, and its drift. It says nothing of a file the Brain never gave any.
 func (a App) userStatus(m domain.Manifest, r Reporter) error {
 	st, err := a.Machine.UserState()
-	unreadable := errors.Is(err, ErrUnreadable)
-	if err != nil && !unreadable {
+	if errors.Is(err, ErrUnreadable) {
+		// What nerve wrote there is unknown until a sync starts the state
+		// again, so status leaves the file alone.
+		e := Event{Kind: EvUser, Path: domain.UserSettingsFile, Detail: "state unknown until nerve sync"}
+		if path, perr := a.Machine.UserSettingsPath(); perr == nil {
+			e.Path = path
+		}
+		r.Add(e)
+		r.Add(Event{Kind: EvProblem, Detail: err.Error() + ": nerve sync replaces it"})
+		return nil
+	}
+	if err != nil {
 		return err
 	}
-	want := domain.UserWant(m, a.Brain.Root())
-	if !unreadable && want == nil && st.Settings == nil {
-		return nil
-	}
-	path, perr := a.userFile()
-	if perr != nil {
-		r.Add(Event{Kind: EvProblem, Detail: perr.Error()})
-		return nil
-	}
-	if unreadable {
-		// What nerve wrote there is unknown until a sync starts the state
-		// again.
-		r.Add(Event{Kind: EvUser, Path: path, Detail: "state unknown until nerve sync"})
-		r.Add(Event{Kind: EvProblem, Detail: err.Error() + ": nerve sync replaces it"})
+	path, want, ok, err := a.userTarget(m, st)
+	if !ok {
+		if err != nil {
+			r.Add(Event{Kind: EvProblem, Detail: err.Error()})
+		}
 		return nil
 	}
 	rc, err := a.reconcile(path, want, st)
@@ -206,13 +207,10 @@ func (a App) userStatus(m domain.Manifest, r Reporter) error {
 	e := Event{Kind: EvUser, Path: path, Detail: "in step with the Brain"}
 	if n := len(rc.Changes); n > 0 {
 		e.Detail, e.Fix = waiting(n), "nerve sync"
-		if st.Settings == nil {
-			e.Detail = "never synced; " + e.Detail
-		}
 	}
 	r.Add(e)
 	for _, d := range rc.Drift {
-		r.Add(driftEvent(d, path, "--user", "drop all its drift with nerve sync"))
+		r.Add(driftEvent(d, path, "--user"))
 	}
 	return nil
 }
@@ -226,10 +224,17 @@ func waiting(n int) string {
 }
 
 // driftEvent reports drift d in the settings file at path, with the
-// command that keeps the change in the Brain, where one does, and drop, the
-// one that drops it. flag is what a setting command takes to act there:
-// "", "--project <name>" or "--user".
-func driftEvent(d domain.Drift, path, flag, drop string) Event {
+// command that keeps the change in the Brain, where one does, and the one
+// that drops all drift there. flag is what a setting command takes to act
+// there: "" for the checkout here, "--project <name>" or "--user".
+func driftEvent(d domain.Drift, path, flag string) Event {
+	drop := "drop all its drift by running nerve sync --here in it"
+	switch flag {
+	case "":
+		drop = "drop all drift here with nerve sync --here"
+	case "--user":
+		drop = "drop all its drift with nerve sync"
+	}
 	key := domain.Dotted(d.Leaf)
 	e := Event{Kind: EvDrift, Path: path, Key: key, Local: d.File, Brain: d.Brain, Fix: drop}
 	if d.Item { // an item the Brain has, gone from here: one only here is personal

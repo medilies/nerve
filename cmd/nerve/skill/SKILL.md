@@ -40,7 +40,7 @@ agents/<name>.md    # own agents
 hooks/<script>      # scripts hooks run, as {{brain}}/hooks/<script>
 ```
 
-An entry of `projects` lists `skills`, `agents`, `hooks`, `plugins` and `settings`. A project's file gets its settings, then what nerve adds for plugins, hooks and the session report. `user.settings` go to the user's `~/.claude/settings.json` at a full sync, and only settings go there. Claude Code reads that file in every project, and a project's own value wins over one there.
+An entry of `projects` lists `skills`, `agents`, `hooks`, `plugins` and `settings`. A project's file gets its settings, then what nerve adds for plugins, hooks and the session report. `user.settings` go to the user's `~/.claude/settings.json` at a full sync, and only settings go there. Claude Code reads that file in every project: a project's own value of a setting such as `model` wins over one there, and lists such as `permissions.allow` combine.
 
 Never edit what nerve writes in `settings.local.json` or `~/.claude/settings.json`, nor the links: change the Brain through the CLI. Only a personal setting, one the Brain does not set, is added there by hand.
 

@@ -138,13 +138,12 @@ func (f MachineFiles) Create(m domain.Machine) (string, error) {
 
 // treeState is a working tree's state as kept on disk.
 type treeState struct {
-	Path     string               `json:"path"`
-	Repo     string               `json:"repo,omitempty"`
-	Project  string               `json:"project,omitempty"`
-	Links    map[string]linkState `json:"links,omitempty"`
-	Settings map[string]any       `json:"settings,omitempty"`
-	Personal []string             `json:"personal,omitempty"`
-	Commit   string               `json:"commit,omitempty"`
+	Path    string               `json:"path"`
+	Repo    string               `json:"repo,omitempty"`
+	Project string               `json:"project,omitempty"`
+	Links   map[string]linkState `json:"links,omitempty"`
+	userState
+	Commit string `json:"commit,omitempty"`
 }
 
 type linkState struct {
@@ -155,7 +154,7 @@ type linkState struct {
 
 func (st treeState) domain() domain.TreeState {
 	domain.Numbers(st.Settings)
-	d := domain.TreeState{Path: st.Path, Repo: st.Repo, Project: st.Project, FileState: domain.FileState{Settings: st.Settings, Personal: st.Personal}, Commit: st.Commit, Links: map[string]domain.Link{}}
+	d := domain.TreeState{Path: st.Path, Repo: st.Repo, Project: st.Project, FileState: domain.FileState(st.userState), Commit: st.Commit, Links: map[string]domain.Link{}}
 	for rel, l := range st.Links {
 		d.Links[rel] = domain.Link(l)
 	}
@@ -163,7 +162,7 @@ func (st treeState) domain() domain.TreeState {
 }
 
 func fromDomain(d domain.TreeState) treeState {
-	st := treeState{Path: d.Path, Repo: d.Repo, Project: d.Project, Settings: d.Settings, Personal: d.Personal, Commit: d.Commit}
+	st := treeState{Path: d.Path, Repo: d.Repo, Project: d.Project, userState: userState(d.FileState), Commit: d.Commit}
 	if len(d.Links) > 0 {
 		st.Links = map[string]linkState{}
 		for rel, l := range d.Links {
@@ -197,7 +196,8 @@ func (f MachineFiles) DropState(dir string) error {
 	return nil
 }
 
-// userState is the user's settings file's state as kept on disk.
+// userState is a settings file's state as kept on disk: the user's file, or
+// a checkout's, where treeState holds it.
 type userState struct {
 	Settings map[string]any `json:"settings,omitempty"`
 	Personal []string       `json:"personal,omitempty"`
@@ -222,6 +222,9 @@ func (MachineFiles) UserSettingsPath() (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
+	}
+	if !filepath.IsAbs(home) {
+		return "", fmt.Errorf("$HOME is %q, not an absolute path", home)
 	}
 	return filepath.Join(home, ".claude", "settings.json"), nil
 }

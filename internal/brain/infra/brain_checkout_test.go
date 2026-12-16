@@ -105,13 +105,23 @@ func TestLoadRefusesUnknownKeysAndInvalidValues(t *testing.T) {
 		`["x"]`:                                              "brain.json: must hold a JSON object",
 		`{"projects": {}`:                                    "brain.json: unexpected end of JSON input",
 		`{"user": {"settings": {"x": null}}}`:                "brain.json: user.settings.x: settings cannot hold null",
-		`{"common": {"settings": {"model": "opus"}}}`:        `brain.json: unknown key "common": move its settings to "user": {"settings": {...}}`,
+		`{"common": {"settings": {"model": "opus"}}}`:        `brain.json: unknown key "common": move its settings to "user": {"settings": {...}}, or to the projects that need them`,
 		`{"projects": {"app": {"settings": {"a": [null]}}}}`: "brain.json: projects.app.settings.a: settings cannot hold null",
 	} {
 		e.write(e.path("brain/brain.json"), content)
 		if _, err := brain.Load(); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%q: got %v, want %q", content, err, want)
 		}
+	}
+}
+
+func TestBrainCheckoutNamesTheMoveOnlyForTheTopLevelCommon(t *testing.T) {
+	e := newTestEnv(t)
+	brain := NewBrainCheckout(e.path("brain"))
+	e.write(e.path("brain/brain.json"), `{"projects": {"app": {"common": {}}}}`)
+
+	if _, err := brain.Load(); err == nil || err.Error() != `brain.json: unknown key "common"` {
+		t.Errorf("got %v, want the key refused without the move", err)
 	}
 }
 

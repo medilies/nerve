@@ -103,11 +103,11 @@ func (a App) changeSetting(ref ProjectRef, key string, v any, verb string, r Rep
 // what to do instead; user says it was meant for the user settings.
 func refusal(k, why string, user bool) error {
 	shown := domain.Dotted(k)
-	switch {
-	case domain.WrittenByNerve(k) && user:
-		return fmt.Errorf("%s is %s: %s; write it in %s yourself, where nerve keeps it as a personal setting", shown, why, domain.OnlyInProjects, domain.UserSettingsFile)
-	case domain.WrittenByNerve(k):
-		return fmt.Errorf("%s is %s: %s", shown, why, domain.ShareNerves)
+	switch cause := domain.NerveWritesIt(k, user); {
+	case cause != "" && user:
+		return fmt.Errorf("%s is %s: %s; write it in %s yourself, where nerve keeps it as a personal setting", shown, why, cause, domain.UserSettingsFile)
+	case cause != "":
+		return fmt.Errorf("%s is %s: %s", shown, why, cause)
 	}
 	file := domain.LocalSettings
 	if user {
@@ -156,6 +156,9 @@ func (a App) settingPrecheck(ref ProjectRef) (string, error) {
 // pushed: the user's file, or the checkout here it reached.
 func (a App) syncSetting(ref ProjectRef, here string, m domain.Manifest, r Reporter) error {
 	if ref.User {
+		if err := refused(m, r); err != nil {
+			return err
+		}
 		return a.syncUser(m, r)
 	}
 	return a.syncHere(here, r)

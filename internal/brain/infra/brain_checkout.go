@@ -1,6 +1,7 @@
 package infra
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -32,6 +33,7 @@ type manifestFile struct {
 	Sources  []sourceEntry           `json:"sources,omitempty"`
 	Hooks    map[string]hookEntry    `json:"hooks,omitempty"`
 	User     *userEntry              `json:"user,omitempty"`
+	Common   json.RawMessage         `json:"common,omitempty"` // the key the user settings replaced, refused with the move
 	Projects map[string]projectEntry `json:"projects,omitempty"`
 }
 
@@ -66,8 +68,8 @@ func (b BrainCheckout) Load() (domain.Manifest, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return domain.Manifest{}, fmt.Errorf("%s has no %s: a Brain is a git repo with %[2]s at its top; make one there, or run nerve init on the folder that holds yours", b.root, domain.ManifestFile)
 	}
-	if err != nil && err.Error() == `unknown key "common"` { // the key the user settings replaced
-		err = fmt.Errorf(`%w: move its settings to "user": {"settings": {...}}`, err)
+	if err == nil && f.Common != nil {
+		err = errors.New(`unknown key "common": move its settings to "user": {"settings": {...}}, or to the projects that need them`)
 	}
 	if err != nil {
 		return domain.Manifest{}, fmt.Errorf("%s: %w", domain.ManifestFile, err)

@@ -1,6 +1,6 @@
 # User settings replace common
 
-Status: accepted, 2026-12-15. Supersedes, in [ADR 0005](0005-projects-opt-in.md), "nothing is carried everywhere" for settings, in [ADR 0003](0003-generated-layered-settings.md), the common layer of a project's settings, and amends [ADR 0011](0011-json-files.md)'s `common` key and [ADR 0014](0014-listing-commands-sync-here.md)'s `--common` and `--all` for settings. Records the decision of [the user settings plan](../plans/user-settings.md).
+Status: accepted, 2026-12-15. Supersedes, in [ADR 0005](0005-projects-opt-in.md), "nothing is carried everywhere" for settings, in [ADR 0003](0003-generated-layered-settings.md), the common layer of a project's settings, and amends [ADR 0008](0008-drop-claude-ai-accounts.md)'s use of `common` for `syncClaudeAiSkills`, [ADR 0011](0011-json-files.md)'s `common` key and [ADR 0014](0014-listing-commands-sync-here.md)'s `--common` and `--all` for settings. Records the decision of [the user settings plan](../plans/user-settings.md).
 
 ## Context
 

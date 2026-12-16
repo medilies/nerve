@@ -8,7 +8,7 @@ exec nerve project add app
 ! exec nerve setting set model 42
 stderr '^error: model must be text$'
 ! exec nerve setting set permissions.defaultMode bypassPermissions
-stderr '"bypassPermissions" does not take effect from a project''s settings: set it in ~/.claude/settings.json'
+stderr '"bypassPermissions" is a mode Claude Code takes only from your own ~/.claude/settings.json: nerve does not hold it, so write it there yourself'
 ! exec nerve setting set cleanupPeriodDays 0
 stderr 'cleanupPeriodDays must be a whole number of days, at least 1'
 ! grep 'model|defaultMode|cleanupPeriodDays' $HOME/brain/brain.json

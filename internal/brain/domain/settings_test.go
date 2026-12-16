@@ -644,7 +644,7 @@ func TestMisfitsNameEachSettingNerveAllowsHeldAsClaudeCodeRefusesIt(t *testing.T
 		{`{"permissions": {"allow": {"x": 1}}}`, `permissions.allow: must be a list of text, such as ["Read"]`},
 		{`{"enabledMcpjsonServers": ["a", 1]}`, `enabledMcpjsonServers: must be a list of text, such as ["Read"]`},
 		{`{"permissions": {"defaultMode": "bogus"}}`, `permissions.defaultMode: must be one of "default", "acceptEdits", "plan", "dontAsk" or "manual"`},
-		{`{"permissions": {"defaultMode": "bypassPermissions"}}`, `permissions.defaultMode: "bypassPermissions" does not take effect from a project's settings: set it in ~/.claude/settings.json`},
+		{`{"permissions": {"defaultMode": "bypassPermissions"}}`, `permissions.defaultMode: "bypassPermissions" is a mode Claude Code takes only from your own ~/.claude/settings.json: nerve does not hold it, so write it there yourself`},
 		{`{"attribution": true}`, "attribution: must be false, or hold commit and pr as text and sessionUrl as true or false"},
 		{`{"attribution": {"commit": false}}`, "attribution: must be false, or hold commit and pr as text and sessionUrl as true or false"},
 		{`{"attribution": {"sessionUrl": "no"}}`, "attribution: must be false, or hold commit and pr as text and sessionUrl as true or false"},

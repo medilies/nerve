@@ -247,3 +247,16 @@ func TestUserSettingsPathWithoutAHomeFolderSaysSo(t *testing.T) {
 		t.Errorf("path %q (%v), want an error", got, err)
 	}
 }
+
+func TestUserSettingsPathRefusesAHomeFolderThatIsNotAbsolute(t *testing.T) {
+	newTestEnv(t)
+	f, err := NewMachineFiles()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", "rel")
+
+	if got, err := f.UserSettingsPath(); got != "" || err == nil {
+		t.Errorf("path %q (%v), want an error", got, err)
+	}
+}

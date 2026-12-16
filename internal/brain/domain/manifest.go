@@ -104,14 +104,15 @@ func days(v any) string {
 	return "must be a whole number of days, at least 1"
 }
 
-// mode fits the permission modes a project's settings can set: Claude Code
-// takes auto and bypassPermissions only from the user's own settings.
+// mode fits the permission modes nerve can write: Claude Code takes auto
+// and bypassPermissions only from the user's own settings file, which
+// nerve holds no such value for.
 func mode(v any) string {
 	switch v {
 	case "default", "acceptEdits", "plan", "dontAsk", "manual":
 		return ""
 	case "auto", "bypassPermissions":
-		return fmt.Sprintf("%q does not take effect from a project's settings: set it in ~/.claude/settings.json", v)
+		return fmt.Sprintf("%q is a mode Claude Code takes only from your own %s: nerve does not hold it, so write it there yourself", v, UserSettingsFile)
 	}
 	return `must be one of "default", "acceptEdits", "plan", "dontAsk" or "manual"`
 }
@@ -415,41 +416,50 @@ func (m Manifest) Refusals() []Problem {
 	add := func(key, why string) {
 		p = append(p, Problem{Path: ManifestFile, Key: key, Detail: why})
 	}
-	settings := func(where, flag string, s map[string]any) {
+	// settings checks the settings of project, "" for the user settings.
+	settings := func(project string, s map[string]any) {
+		where, rm := "user.settings.", "nerve setting rm --user "
+		if project != "" {
+			where, rm = "projects."+project+".settings.", "nerve setting rm --project "+project+" "
+		}
 		l := Leaves(s)
 		for _, k := range SortedKeys(l) {
 			why := m.SettingRefusal(k, l[k])
-			if why == "" {
-				continue
+			shown := Dotted(k)
+			switch cause := NerveWritesIt(k, project == ""); {
+			case why == "":
+			case cause != "" && project != "":
+				add(where+shown, why+": "+cause)
+			case cause != "":
+				add(where+shown, why+": "+cause+": take it out with "+rm+ShellWord(shown))
+			default:
+				add(where+shown, why+": run nerve allow add "+ShellWord(shown)+", or take it out with "+rm+ShellWord(shown))
 			}
-			switch {
-			case WrittenByNerve(k) && flag == "--user":
-				add(where+Dotted(k), why+": "+OnlyInProjects+": take it out with nerve setting rm --user "+ShellWord(Dotted(k)))
-				continue
-			case WrittenByNerve(k):
-				add(where+Dotted(k), why+": "+ShareNerves)
-				continue
-			}
-			add(where+Dotted(k), why+": run nerve allow add "+ShellWord(Dotted(k))+", or take it out with nerve setting rm "+flag+" "+ShellWord(Dotted(k)))
 		}
 		for _, f := range Misfits(s) {
 			add(where+f.Key, f.Detail)
 		}
 	}
-	settings("user.settings.", "--user", m.UserSettings)
+	settings("", m.UserSettings)
 	for _, name := range SortedKeys(m.Projects) {
-		settings("projects."+name+".settings.", "--project "+name, m.Projects[name].Settings)
+		settings(name, m.Projects[name].Settings)
 	}
 	return p
 }
 
-// ShareNerves says how to share a setting nerve writes from a Brain's
-// plugins and hooks.
-const ShareNerves = "share a plugin with nerve plugin add, a hook in hooks"
-
-// OnlyInProjects says why the user settings cannot hold a setting nerve
-// writes from a Brain's plugins and hooks.
-const OnlyInProjects = "nerve writes it only in a project, from the plugins and hooks it lists"
+// NerveWritesIt says why a Brain cannot hold the setting at leaf key k when
+// nerve writes it from a Brain's plugins and hooks, and what to do instead;
+// user says the user settings were to hold it. It is "" for any other
+// setting.
+func NerveWritesIt(k string, user bool) string {
+	switch {
+	case !WrittenByNerve(k):
+		return ""
+	case user:
+		return "nerve writes it only in a project, from the plugins and hooks it lists"
+	}
+	return "share a plugin with nerve plugin add, a hook in hooks"
+}
 
 // WrittenByNerve says whether a leaf key is one nerve writes from a Brain's
 // hooks and plugins, which no allowedSettings can let the Brain set.

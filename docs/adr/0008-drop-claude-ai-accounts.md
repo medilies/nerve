@@ -1,6 +1,6 @@
 # Drop claude.ai accounts
 
-Status: accepted, 2026-11-21. Supersedes, in [ADR 0005](0005-projects-opt-in.md), "claude.ai is a special project".
+Status: accepted, 2026-11-21. Supersedes, in [ADR 0005](0005-projects-opt-in.md), "claude.ai is a special project". `common` replaced by user settings, which turn `syncClaudeAiSkills` off in every project, with [ADR 0019](0019-user-settings-replace-common.md).
 
 ## Context
 

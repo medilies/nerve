@@ -214,7 +214,7 @@ func TestStatusOutsideAListedCheckoutShowsTheUsersFile(t *testing.T) {
 
 	e.must(r, e.app.Status(target("/w"), r))
 
-	contains(t, r, "user     /home/u/.claude/settings.json: never synced; 1 change waits: nerve sync")
+	contains(t, r, "user     /home/u/.claude/settings.json: 1 change waits: nerve sync")
 }
 
 func TestStatusOfUserSettingsInStepSaysSo(t *testing.T) {
@@ -343,4 +343,79 @@ func TestStatusAfterTheBrainDropsEveryUserSettingShowsWhatWaits(t *testing.T) {
 	e.must(r, e.app.Status(target("/w"), r))
 
 	contains(t, r, "user     /home/u/.claude/settings.json: 1 change waits: nerve sync")
+}
+
+func TestStatusOfAUserFileSyncedBeforeDoesNotSayItNeverWas(t *testing.T) {
+	e := newEnv(t)
+	e.brain.m.UserSettings = map[string]any{"model": "opus"}
+	e.must(e.sync("/w", app.SyncOptions{}))
+	e.brain.m.UserSettings = nil
+	e.must(e.sync("/w", app.SyncOptions{}))
+	e.brain.m.UserSettings = map[string]any{"effortLevel": "high"}
+	r := &recorder{}
+
+	e.must(r, e.app.Status(target("/w"), r))
+
+	if strings.Contains(r.String(), "never synced") {
+		t.Errorf("status says the file was never synced:\n%s", r)
+	}
+}
+
+func TestStatusOfAnUnreadableUserStateLeavesAFileTheBrainNeverGaveAnyAlone(t *testing.T) {
+	e := newEnv(t)
+	e.machine.userUnreadable = true
+	e.trees.links["/home/u/.claude"] = "/dotfiles/claude"
+	r := &recorder{}
+
+	e.must(r, e.app.Status(target("/w"), r))
+
+	if strings.Contains(r.String(), "is a link") {
+		t.Errorf("status looked at the user's file:\n%s", r)
+	}
+	contains(t, r, "user     /home/u/.claude/settings.json: state unknown until nerve sync")
+}
+
+func TestASettingCommandForTheUserWritesNothingTheBrainRefuses(t *testing.T) {
+	e := newEnv(t)
+	e.brain.m.UserSettings = map[string]any{"model": "opus", "enabledPlugins": map[string]any{"a@b": true}}
+
+	err := e.app.RemoveSetting(userAt("/w"), "model", &recorder{})
+
+	if err == nil || !strings.Contains(err.Error(), "are refused") || e.userFile() != nil {
+		t.Errorf("got %v, the user's file holds %s", err, jsonText(e.userFile()))
+	}
+}
+
+func TestRemoveSettingForTheUserRefusesAUsersFileItCannotWriteBeforePushing(t *testing.T) {
+	for name, setup := range map[string]func(e *env){
+		"bad file": func(e *env) {
+			e.trees.readErr[userPath] = errors.New("/home/u/.claude/settings.json: must hold a JSON object: fix it by hand")
+		},
+		"no home": func(e *env) { e.machine.noHome = true },
+	} {
+		e := newEnv(t)
+		e.brain.m.UserSettings = map[string]any{"model": "opus"}
+		setup(e)
+
+		err := e.app.RemoveSetting(userAt("/w"), "model", &recorder{})
+
+		if err == nil || len(e.brain.manifestPushes) > 0 || e.brain.m.UserSettings == nil {
+			t.Errorf("%s: got %v, pushes %v: want a refusal before anything changes", name, err, e.brain.manifestPushes)
+		}
+	}
+}
+
+func TestSetSettingForTheUserOfAValueTheBrainHoldsBringsTheUsersFileBack(t *testing.T) {
+	e := newEnv(t)
+	e.brain.m.UserSettings = map[string]any{"model": "opus"}
+	e.must(e.sync("/w", app.SyncOptions{}))
+	e.userFile()["model"] = "sonnet"
+	r := &recorder{}
+
+	e.must(r, e.app.SetSetting(userAt("/w"), "model", "opus", r))
+
+	if got := jsonText(e.userFile()); got != `{"model":"opus"}` || len(e.brain.manifestPushes) > 0 {
+		t.Errorf("the user's file holds %s, pushes %v", got, e.brain.manifestPushes)
+	}
+	contains(t, r, `set      /home/u/.claude/settings.json: model = "opus" (was "sonnet")`)
 }

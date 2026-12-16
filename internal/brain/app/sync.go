@@ -414,16 +414,37 @@ func (a App) userFile() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("%s: %w", domain.UserSettingsFile, err)
 	}
-	for _, p := range []string{filepath.Dir(path), path} {
-		if _, ok := a.Trees.LinkTarget(p); ok {
-			what := "folder"
-			if p == path {
-				what = "file"
-			}
-			return "", fmt.Errorf("%s is a link, so nerve would write elsewhere: make it a plain %s", p, what)
-		}
+	paths := []string{filepath.Dir(path), path}
+	if i := a.firstLink(paths); i >= 0 {
+		return "", fmt.Errorf("%s is a link, so nerve would write elsewhere: make it a plain %s", paths[i], []string{"folder", "file"}[i])
 	}
 	return path, nil
+}
+
+// userTarget is the user's file and what the Brain wants there, given st,
+// what nerve last did to it. ok is false when nerve leaves the file alone,
+// as the Brain gives it nothing and nerve never wrote there, or when err
+// says why nerve cannot write it.
+func (a App) userTarget(m domain.Manifest, st domain.FileState) (path string, want map[string]any, ok bool, err error) {
+	want = domain.UserWant(m, a.Brain.Root())
+	if want == nil && st.Settings == nil {
+		return "", nil, false, nil
+	}
+	if path, err = a.userFile(); err != nil {
+		return "", nil, false, err
+	}
+	return path, want, true, nil
+}
+
+// firstLink is the index of the first of paths that is a link, through
+// which nerve would write somewhere else; -1 when none is.
+func (a App) firstLink(paths []string) int {
+	for i, p := range paths {
+		if _, ok := a.Trees.LinkTarget(p); ok {
+			return i
+		}
+	}
+	return -1
 }
 
 // userState is what nerve last did to the user's file. A state it cannot
@@ -448,12 +469,8 @@ func (a App) syncUser(m domain.Manifest, r Reporter) error {
 	if err != nil {
 		return err
 	}
-	want := domain.UserWant(m, a.Brain.Root())
-	if want == nil && st.Settings == nil {
-		return nil
-	}
-	path, err := a.userFile()
-	if err != nil {
+	path, want, ok, err := a.userTarget(m, st)
+	if !ok {
 		return err
 	}
 	c := &changes{Reporter: r}
@@ -555,16 +572,20 @@ func (a App) precheck(t domain.Tree) error {
 // throughLink refuses a tree where a folder or file nerve writes is a link:
 // nerve would write outside the tree, and git would see what it made.
 func (a App) throughLink(dir string) error {
-	for _, rel := range append(slices.Clone(domain.TreeFolders), domain.LocalSettings) {
-		if _, ok := a.Trees.LinkTarget(filepath.Join(dir, rel)); ok {
-			what := "folder"
-			if rel == domain.LocalSettings {
-				what = "file"
-			}
-			return fmt.Errorf("%s is a link, so nerve would write outside the tree: make it a plain %s", rel, what)
-		}
+	rels := append(slices.Clone(domain.TreeFolders), domain.LocalSettings)
+	paths := make([]string, len(rels))
+	for i, rel := range rels {
+		paths[i] = filepath.Join(dir, rel)
 	}
-	return nil
+	i := a.firstLink(paths)
+	if i < 0 {
+		return nil
+	}
+	what := "folder"
+	if rels[i] == domain.LocalSettings {
+		what = "file"
+	}
+	return fmt.Errorf("%s is a link, so nerve would write outside the tree: make it a plain %s", rels[i], what)
 }
 
 // clean takes out of a working tree what nerve put there: its links that
