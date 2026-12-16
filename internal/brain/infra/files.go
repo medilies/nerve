@@ -321,8 +321,12 @@ func git(dir string, args ...string) (string, error) { return gitWithin(gitTimeo
 // remoteCommands are the git commands that talk to a remote.
 var remoteCommands = []string{"fetch", "push", "ls-remote"}
 
-// errNoAnswer is a git command stopped at its bound.
-var errNoAnswer = errors.New("no answer")
+// errNoAnswer is a git command stopped at its bound before a remote
+// answered, and errNotDone one stopped after.
+var (
+	errNoAnswer = errors.New("no answer")
+	errNotDone  = errors.New("not done")
+)
 
 // gitWithin runs git as git does, stopping after timeout. A command that
 // talks to a remote gets up to three attempts within it, since a network
@@ -333,7 +337,7 @@ var errNoAnswer = errors.New("no answer")
 func gitWithin(timeout time.Duration, dir string, args ...string) (string, error) {
 	name := subcommand(args)
 	if !slices.Contains(remoteCommands, name) {
-		out, _, err := gitOnce(timeout, 0, dir, args...)
+		out, err := gitOnce(timeout, 0, dir, args...)
 		if errors.Is(err, errNoAnswer) {
 			return out, fmt.Errorf("git %s: no answer after %s", name, timeout)
 		}
@@ -346,12 +350,12 @@ func gitWithin(timeout time.Duration, dir string, args ...string) (string, error
 		if attempts == 3 || answerWithin >= left {
 			answerWithin = 0
 		}
-		out, answered, err := gitOnce(left, answerWithin, dir, args...)
+		out, err := gitOnce(left, answerWithin, dir, args...)
 		switch {
+		case errors.Is(err, errNotDone):
+			return out, fmt.Errorf("git %s: not done after %s", name, timeout)
 		case !errors.Is(err, errNoAnswer):
 			return out, err
-		case answered:
-			return out, fmt.Errorf("git %s: not done after %s", name, timeout)
 		case answerWithin == 0:
 			noun := "attempts"
 			if attempts == 1 {
@@ -362,14 +366,15 @@ func gitWithin(timeout time.Duration, dir string, args ...string) (string, error
 	}
 }
 
-// gitOnce runs git once, stopping with errNoAnswer after timeout, or after
-// answerWithin when it is not zero and no remote has answered by then. A
-// remote has answered once git traces its first packet, which over HTTPS and
+// gitOnce runs git once, stopping after timeout, or after answerWithin when
+// it is not zero and no remote has answered by then. A stop returns
+// errNotDone once a remote has answered, else errNoAnswer. A remote has
+// answered once git traces its first packet, which over HTTPS and
 // ssh is the remote's. Over git:// it is git's own request, so an attempt
 // there is never tried again, and takes the whole budget. gitOnce takes no
 // optional lock, so a git status never writes the index under the user's own
 // git commands.
-func gitOnce(timeout, answerWithin time.Duration, dir string, args ...string) (out string, answered bool, err error) {
+func gitOnce(timeout, answerWithin time.Duration, dir string, args ...string) (out string, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "core.askPass="}, args...)...)
@@ -393,7 +398,7 @@ func gitOnce(timeout, answerWithin time.Duration, dir string, args ...string) (o
 	if slices.Contains(remoteCommands, subcommand(args)) {
 		r, w, err := os.Pipe()
 		if err != nil {
-			return "", false, err
+			return "", err
 		}
 		defer func() { _ = r.Close() }()
 		trace = w
@@ -429,19 +434,22 @@ func gitOnce(timeout, answerWithin time.Duration, dir string, args ...string) (o
 	}
 	if err != nil {
 		if ctx.Err() != nil {
-			return stdout.String(), heard.Load(), errNoAnswer
+			if heard.Load() {
+				return stdout.String(), errNotDone
+			}
+			return stdout.String(), errNoAnswer
 		}
 		var exit *exec.ExitError
 		if !errors.As(err, &exit) {
-			return stdout.String(), false, err
+			return stdout.String(), err
 		}
 		msg := strings.TrimSpace(stderr.String())
 		if msg == "" {
 			msg = fmt.Sprintf("git %s: %v", subcommand(args), err)
 		}
-		return stdout.String(), false, &gitError{code: exit.ExitCode(), msg: msg}
+		return stdout.String(), &gitError{code: exit.ExitCode(), msg: msg}
 	}
-	return stdout.String(), false, nil
+	return stdout.String(), nil
 }
 
 // subcommand is the git command args run, past the -c options before it.

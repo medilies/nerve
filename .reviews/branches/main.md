@@ -17,6 +17,7 @@ Target: main. Last reviewed commit: 434368d, with uncommitted changes (K1, K2 an
 - 2026-12-16, round 8's open findings fixed by decision; R8.10 left to the release notes.
 - 2026-12-16, K1, K2 and R5.12 fixed; v0.4.0 released with the drafted notes.
 - 2026-12-16, fast, 5ace2b2..working tree (round 8's design cuts and docs, K1, K2, R5.12), ship after fixes; three low findings.
+- 2026-12-16, R9.1 and R9.2 fixed in fb0afbb; R2.4 fixed by decision.
 
 ## Settled decisions
 
@@ -46,7 +47,7 @@ Target: main. Last reviewed commit: 434368d, with uncommitted changes (K1, K2 an
 - R2.2 internal/brain/infra/files.go gitOnce comment, Docs: over git://, git traces its own request first, so it is never retried. fixed in 10b0ecd (comment says so)
 - R2.3 internal/brain/infra/files_test.go TestGitSaysHowOftenARemoteDidNotAnswer, Tests: a 1 s budget with 200 ms attempts could give 2 attempts on a slow host. fixed in 10b0ecd (3 s budget)
 - R3.1 internal/brain/infra/files.go gitOnce env, Correctness: trace2.eventTarget, normalTarget or perfTarget = 3 in the user's git config writes to the fd read as the remote's answer, as R2.1 did. fixed in 10b0ecd (GIT_TRACE2, GIT_TRACE2_EVENT, GIT_TRACE2_PERF set to 0)
-- R2.4 internal/brain/infra/files.go gitOnce, Readability: `answered` means something only with errNoAnswer; it could live in the error. open
+- R2.4 internal/brain/infra/files.go gitOnce, Readability: `answered` means something only with errNoAnswer; it could live in the error. fixed, uncommitted (errNotDone carries it)
 
 - R4.1 internal/brain/domain/settings.go:438 and docs/sync.md:140, Docs: drift is "changed since nerve last wrote it", yet `nerve status` on a checkout with no state reports a scalar that differs from the Brain as drift (list items are not). fixed in 8a06b79 (drift reworded in GLOSSARY, sync.md and Reconcile: held otherwise by other than nerve, before its first write included)
 - R4.2 internal/brain/domain/settings.go Reconcile and reconcileList, Correctness (settled decision to confirm): a personal value the Brain later sets the same becomes nerve's with nothing written ("up to date"); when the Brain drops it, the next sync unsets it. The settled text says "once written". settled: a value the Brain sets is nerve's from then on, even with nothing written; sync.md says so
@@ -80,7 +81,7 @@ Target: main. Last reviewed commit: 434368d, with uncommitted changes (K1, K2 an
 - R5.9 internal/brain/domain/settings_test.go keepsTheFilesOwn, Tests: skipped every leaf on the path of one of last's, though Reconcile keeps such a value; a drop there passed. fixed in 8a06b79 (skips only a setting Reconcile takes as a whole: last held another shape on its path and want sets it)
 - R5.10 cmd/nerve/main.go:30, Docs: "values held here otherwise" had no referent. fixed in 8a06b79
 - R5.11 internal/brain/app/sync_test.go moved-checkout test, Readability: loop variable shadowed the project. fixed in 8a06b79
-- R5.12 internal/brain/domain/settings_test.go keepsTheFilesOwn, Tests: an empty list in the file is never asserted, nor `[]` generated. fixed, uncommitted (`[]` generated; an empty list only the file has is asserted kept)
+- R5.12 internal/brain/domain/settings_test.go keepsTheFilesOwn, Tests: an empty list in the file is never asserted, nor `[]` generated. fixed in fb0afbb (`[]` generated; an empty list only the file has is asserted kept)
 - R7.1 internal/brain/app/sync.go syncUser, Correctness: an unreadable user state was reported on every full sync and status, and never replaced, while the Brain held no user settings (early return before SaveUserState). fixed in 5ace2b2
 - R7.2 internal/brain/app/settings.go changeSetting, Correctness: `setting set --user` of a key no list allows said to write it in `.claude/settings.local.json`; it now names the user's file. SKILL.md line updated. fixed in 5ace2b2
 - R7.3 internal/brain/domain/manifest.go Refusals and app/settings.go changeSetting, Correctness (message): for a `user.settings.` hooks or enabledPlugins key, "share a plugin with nerve plugin add, a hook in hooks" names commands that reach only projects. fixed in 5ace2b2 (user: "nerve writes it only in a project, from the plugins and hooks it lists", with rm --user in check and the user's file in setting set)
@@ -110,27 +111,27 @@ Target: main. Last reviewed commit: 434368d, with uncommitted changes (K1, K2 an
 - R7.27 internal/brain/domain/manifest.go Manifest.User, Readability: holds only the user settings; UserSettings is the GLOSSARY's word. fixed in 5ace2b2
 - R7.28 internal/brain/infra/files.go readObject, Correctness: a user file holding null or blank reads as `{}` and is overwritten. dropped: on purpose and unchanged, it holds no setting
 - R7.29 internal/brain/infra/machine_files.go SaveUserState, Correctness: a directory at `state/user.json` fails `setting set --user` after the push. dropped: contrived; tree states share it
-- R8.1 internal/brain/app/settings.go syncSetting, Correctness: a `--user` setting command wrote refused user settings (a hand-pushed `enabledPlugins` or `hooks` key) into `~/.claude/settings.json`; the project path stops on them. fixed, uncommitted
-- R8.2 internal/brain/infra/machine_files.go UserSettingsPath, Correctness: a relative `$HOME` gave a relative path, so `HOME=rel nerve sync` wrote `rel/.claude/settings.json` under the working directory. fixed, uncommitted
-- R8.3 internal/brain/infra/brain_checkout.go Load, Correctness (message): the move-to-user hint matched the error text, so a nested `"common"` (in a project or under `user`) got it too. fixed, uncommitted (a field for the top-level key only)
-- R8.4 internal/brain/app/status.go userStatus, Correctness (message): "never synced" showed for a file synced before, once the Brain had dropped every user setting. fixed, uncommitted (the prefix goes)
-- R8.5 internal/brain/app/status.go userStatus, Correctness: with an unreadable state and no user settings, status checked the file for links while sync leaves it alone, hiding "state unknown". fixed, uncommitted
-- R8.6 internal/brain/domain/manifest.go mode, Correctness (message): at user level, the `auto`/`bypassPermissions` refusal said "does not take effect from a project's settings: set it in ~/.claude/settings.json". fixed, uncommitted (one text for both places; brain.md row says nerve holds neither)
-- R8.7 internal/brain/app/user_settings_test.go, Tests: no test of `setting rm --user` refusing a bad or unknown user file before it pushes, nor of `--user` on a value the Brain already holds syncing the file. fixed, uncommitted
-- R8.8 docs/brain.md:78-80, Docs: "the only file nerve writes outside a listed project" is false (machine file, state, cache); "the only place nerve carries the Brain outside a listed project". fixed, uncommitted
-- R8.9 docs/brain.md:81-82 and cmd/nerve/skill/SKILL.md, Docs: "a project's own value wins" holds for one-value keys only; lists combine (checked at code.claude.com). fixed, uncommitted (brain.md and the skill)
+- R8.1 internal/brain/app/settings.go syncSetting, Correctness: a `--user` setting command wrote refused user settings (a hand-pushed `enabledPlugins` or `hooks` key) into `~/.claude/settings.json`; the project path stops on them. fixed in 434368d
+- R8.2 internal/brain/infra/machine_files.go UserSettingsPath, Correctness: a relative `$HOME` gave a relative path, so `HOME=rel nerve sync` wrote `rel/.claude/settings.json` under the working directory. fixed in 434368d
+- R8.3 internal/brain/infra/brain_checkout.go Load, Correctness (message): the move-to-user hint matched the error text, so a nested `"common"` (in a project or under `user`) got it too. fixed in 434368d (a field for the top-level key only)
+- R8.4 internal/brain/app/status.go userStatus, Correctness (message): "never synced" showed for a file synced before, once the Brain had dropped every user setting. fixed in 434368d (the prefix goes)
+- R8.5 internal/brain/app/status.go userStatus, Correctness: with an unreadable state and no user settings, status checked the file for links while sync leaves it alone, hiding "state unknown". fixed in 434368d
+- R8.6 internal/brain/domain/manifest.go mode, Correctness (message): at user level, the `auto`/`bypassPermissions` refusal said "does not take effect from a project's settings: set it in ~/.claude/settings.json". fixed in 434368d (one text for both places; brain.md row says nerve holds neither)
+- R8.7 internal/brain/app/user_settings_test.go, Tests: no test of `setting rm --user` refusing a bad or unknown user file before it pushes, nor of `--user` on a value the Brain already holds syncing the file. fixed in 434368d
+- R8.8 docs/brain.md:78-80, Docs: "the only file nerve writes outside a listed project" is false (machine file, state, cache); "the only place nerve carries the Brain outside a listed project". fixed in 434368d
+- R8.9 docs/brain.md:81-82 and cmd/nerve/skill/SKILL.md, Docs: "a project's own value wins" holds for one-value keys only; lists combine (checked at code.claude.com). fixed in 434368d (brain.md and the skill)
 - R8.10 upgrade path, Docs: an old nerve meeting a migrated Brain says `unknown key "user"`; no user doc names the move or upgrading every machine, and release notes are generated without the BREAKING CHANGE footer. fixed: v0.4.0's release notes give the upgrade order
-- R8.11 docs/adr/0008:20, Docs: says `common` can turn claude.ai skills off in listed projects, with no status line; ADR 0019's Status does not name it. fixed, uncommitted (ADR 0008 status line, named in ADR 0019)
-- R8.12 internal/brain/infra/brain_checkout.go, Docs/usability: the `common` refusal names only the move to `user`, not to the projects that need it. fixed, uncommitted
+- R8.11 docs/adr/0008:20, Docs: says `common` can turn claude.ai skills off in listed projects, with no status line; ADR 0019's Status does not name it. fixed in 434368d (ADR 0008 status line, named in ADR 0019)
+- R8.12 internal/brain/infra/brain_checkout.go, Docs/usability: the `common` refusal names only the move to `user`, not to the projects that need it. fixed in 434368d
 - R8.13 internal/brain/app/events.go, Record: R7.21 split only EvSynced and EvUpToDate; EvDropped still uses Project "". settled: kept, as before change 4
-- R8.14 internal/brain/domain/manifest.go Refusals, Design: the closure branches on `flag == "--user"`, a domain rule keyed on CLI text; pass a bool or the cause. fixed, uncommitted (the closure takes the project, "" for user)
-- R8.15 internal/brain/app/settings.go refusal and domain Refusals, Design: two parallel WrittenByNerve-and-user switches; one domain function returning the cause clause would let OnlyInProjects and ShareNerves be unexported. fixed, uncommitted (domain NerveWritesIt; both constants gone)
-- R8.16 internal/brain/app/status.go driftEvent, Design: `flag` and `drop` always come as a pair built by each caller; derive drop from flag, or pass one target value. fixed, uncommitted (drop derived from the flag)
-- R8.17 internal/brain/app/status.go userStatus and sync.go syncUser, Design: both write the "Brain never gave it any" guard; one helper would hold it. fixed, uncommitted (userTarget)
-- R8.18 internal/brain/app/sync.go userFile and throughLink, Design: the same LinkTarget loop and message; a shared refuseLink helper. fixed, uncommitted (firstLink)
-- R8.19 internal/brain/infra/machine_files.go userState, Design: repeats treeState's Settings and Personal fields; embed one in the other. fixed, uncommitted (treeState embeds userState; the file format is unchanged)
-- R9.1 internal/brain/domain/settings.go PersonalKeys, Correctness (cosmetic): a file-only list with a duplicate item, `["x","x"]`, is reported as personal `a="x"` twice on the first sync, and the state holds the name twice; stable after. fixed, uncommitted (one name per distinct item)
-- R9.2 internal/brain/app/settings.go:243 RemoveSetting, Correctness (message): the hint to `rm --user` uses ShellWord(arg) without the `--` settingCommand adds, so for a key or item starting with `-` the printed command does not parse. fixed, uncommitted (settingCommand)
+- R8.14 internal/brain/domain/manifest.go Refusals, Design: the closure branches on `flag == "--user"`, a domain rule keyed on CLI text; pass a bool or the cause. fixed in 434368d (the closure takes the project, "" for user)
+- R8.15 internal/brain/app/settings.go refusal and domain Refusals, Design: two parallel WrittenByNerve-and-user switches; one domain function returning the cause clause would let OnlyInProjects and ShareNerves be unexported. fixed in 434368d (domain NerveWritesIt; both constants gone)
+- R8.16 internal/brain/app/status.go driftEvent, Design: `flag` and `drop` always come as a pair built by each caller; derive drop from flag, or pass one target value. fixed in 434368d (drop derived from the flag)
+- R8.17 internal/brain/app/status.go userStatus and sync.go syncUser, Design: both write the "Brain never gave it any" guard; one helper would hold it. fixed in 434368d (userTarget)
+- R8.18 internal/brain/app/sync.go userFile and throughLink, Design: the same LinkTarget loop and message; a shared refuseLink helper. fixed in 434368d (firstLink)
+- R8.19 internal/brain/infra/machine_files.go userState, Design: repeats treeState's Settings and Personal fields; embed one in the other. fixed in 434368d (treeState embeds userState; the file format is unchanged)
+- R9.1 internal/brain/domain/settings.go PersonalKeys, Correctness (cosmetic): a file-only list with a duplicate item, `["x","x"]`, is reported as personal `a="x"` twice on the first sync, and the state holds the name twice; stable after. fixed in fb0afbb (one name per distinct item)
+- R9.2 internal/brain/app/settings.go:243 RemoveSetting, Correctness (message): the hint to `rm --user` uses ShellWord(arg) without the `--` settingCommand adds, so for a key or item starting with `-` the printed command does not parse. fixed in fb0afbb (settingCommand)
 - R9.3 internal/brain/app/status.go userStatus, Correctness (minor): with an unreadable user state, status shows "state unknown" without checking for an unknown home or a linked file, which a full sync then reports. settled: R8.5, status leaves the file alone until a sync starts the state again
 
 ## Checked, no issue
