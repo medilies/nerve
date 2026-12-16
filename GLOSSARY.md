@@ -53,9 +53,13 @@ _Avoid_: version, lock
 The commit at the end of a source's default branch, where `nerve update` moves its pin.
 _Avoid_: head, latest
 
+**Repo**:
+A git repository as its host names it, `<owner>/<repo>`: a source is one, and a project is named after one. It is not the project, which is the Brain's entry for it.
+_Avoid_: repository, codebase
+
 **Project**:
 An entry in a Brain, named `<owner>/<repo>` after one repo, listing what that repo's checkouts get from it; beyond user settings, nothing reaches a project it does not list.
-_Avoid_: repo, workspace
+_Avoid_: workspace
 
 **Checkout**:
 A project's working tree on one machine, a git worktree included, linked to its project in the machine's own file, never in the Brain.

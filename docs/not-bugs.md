@@ -12,7 +12,6 @@ Behaviour a review may take for a bug, kept on purpose. A review lists what it f
 
 - **A worktree of a bare repo is its own checkout.** A bare repo has no main checkout for its worktrees to belong to. Its exclude lines go to the bare repo's `info/exclude`. `TestLocateTakesAWorktreeOfABareRepoAsItsOwnCheckout` pins it.
 - **Only `origin` names a project**, never another remote, and `project add <owner>/<repo>` is not checked against it. In a fork's checkout, the user names the project they mean. See [ADR 0021](adr/0021-project-named-after-its-repo.md).
-- **A repo renamed, or moved to another owner, keeps its project's name.** nerve reads the remote only at `project add`.
 - **A checkout path reached through a link** in a hand-written machine file is not found. `project add` lists the path git gives, with links followed.
 - **A link is removed, then made again**, not swapped at once. A run that dies between the two leaves no link, and the next sync makes it.
 - **Writes follow a link at `brain.json`**, and make a missing folder it points into. The Brain is the user's own; only a checkout's files are refused as links.

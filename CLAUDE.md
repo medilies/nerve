@@ -8,8 +8,7 @@
 - Only where needed ([ADR 0005](docs/adr/0005-projects-opt-in.md)): nerve writes only in listed projects, and only what their entry names; at user level, only user settings, in `~/.claude/settings.json` ([ADR 0019](docs/adr/0019-user-settings-replace-common.md)). Every effect is visible and reported. It removes only what it made, or what the Brain sets ([ADR 0018](docs/adr/0018-sync-overwrites-drift.md)), and never edits `.gitignore`.
 - [core.md](core.md) is the reference for what nerve is. Where an ADR disagrees with it, a new ADR follows core.md.
 - Explicit verbs ([ADR 0009](docs/adr/0009-explicit-verbs.md), [ADR 0010](docs/adr/0010-brain-toml-in-step.md), [ADR 0014](docs/adr/0014-listing-commands-sync-here.md)): nerve changes the Brain, its remote or a project only when a command says so; otherwise it reports. `sync` brings the remote here, `push` sends the Brain there, `update` moves pins and syncs here. A command that changes `brain.json` pushes it at once; one that changes what a project gets then syncs the checkout here.
-- A project is named after its repo, `<owner>/<repo>`, read from the checkout's `origin` remote ([ADR 0021](docs/adr/0021-project-named-after-its-repo.md)). That name is all the Brain holds of a repo.
-- nerve writes nothing of this machine into the Brain: no checkout paths or remote URLs, which stay in this machine's files. What an allowed setting holds is the user's to judge.
+- nerve writes nothing of this machine into the Brain: no checkout paths or remote URLs, which stay in this machine's files. Of a project's repo, the Brain holds only its name ([ADR 0021](docs/adr/0021-project-named-after-its-repo.md)). What an allowed setting holds is the user's to judge.
 
 ## Ubiquitous language
 
