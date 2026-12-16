@@ -24,7 +24,7 @@ func jsonText(v any) string {
 
 func TestSyncLinksTheProjectsSkillsAgentsAndNerve(t *testing.T) {
 	e := newEnv(t)
-	p := e.listed("app", "/w/app")
+	p := e.listed("acme/app", "/w/app")
 	e.ownSkill("go-stack")
 	e.brain.agents["reviewer"] = true
 	e.brain.m.Sources = []domain.Source{{Repo: "acme/up", SHA: pinA, Skills: []string{"grilling"}}}
@@ -46,7 +46,7 @@ func TestSyncLinksTheProjectsSkillsAgentsAndNerve(t *testing.T) {
 	if got := e.trees.excludes["/w/app/.git"]; !reflect.DeepEqual(got, []string{".claude/agents/reviewer.md", ".claude/skills/go-stack", ".claude/skills/grilling", ".claude/skills/nerve"}) {
 		t.Errorf("excluded %v", got)
 	}
-	if st := e.machine.states["/w/app"]; st.Project != "app" || st.Commit != e.brain.head || len(st.Links) != 4 {
+	if st := e.machine.states["/w/app"]; st.Project != "acme/app" || st.Commit != e.brain.head || len(st.Links) != 4 {
 		t.Errorf("state is %+v", st)
 	}
 	if e.brain.syncs != 1 {
@@ -55,12 +55,12 @@ func TestSyncLinksTheProjectsSkillsAgentsAndNerve(t *testing.T) {
 	if seen := e.trees.gitSees("/w/app"); seen != nil {
 		t.Errorf("git sees %v", seen)
 	}
-	contains(t, r, "synced   app at aaaaaaa in /w/app")
+	contains(t, r, "synced   acme/app at aaaaaaa in /w/app")
 }
 
 func TestSyncWritesTheProjectsSettings(t *testing.T) {
 	e := newEnv(t)
-	p := e.listed("app", "/w/app")
+	p := e.listed("acme/app", "/w/app")
 	p.Settings = map[string]any{"model": "opus", "permissions": map[string]any{"deny": []any{"NotebookEdit"}}}
 
 	r := e.must(e.sync("/w/app", app.SyncOptions{}))
@@ -75,8 +75,8 @@ func TestSyncWritesTheProjectsSettings(t *testing.T) {
 
 func TestSyncRefusesATreeWhoseSettingsGitSeesOrShares(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
-	e.listed("team", "/w/team")
+	e.listed("acme/app", "/w/app")
+	e.listed("acme/team", "/w/team")
 	e.trees.unignored["/w/app"] = true
 	e.trees.tracked["/w/team"] = true
 
@@ -95,7 +95,7 @@ func TestSyncRefusesATreeWhoseSettingsGitSeesOrShares(t *testing.T) {
 
 func TestSyncOverwritesDriftAndSaysWhatItWas(t *testing.T) {
 	e := newEnv(t)
-	p := e.listed("app", "/w/app")
+	p := e.listed("acme/app", "/w/app")
 	p.Settings = map[string]any{"model": "opus"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	e.trees.settings["/w/app/.claude/settings.local.json"]["model"] = "sonnet"
@@ -113,7 +113,7 @@ func TestSyncOverwritesDriftAndSaysWhatItWas(t *testing.T) {
 
 func TestSyncRemovesWhatLeftTheProject(t *testing.T) {
 	e := newEnv(t)
-	p := e.listed("app", "/w/app")
+	p := e.listed("acme/app", "/w/app")
 	e.ownSkill("go-stack")
 	p.Skills = []string{"go-stack"}
 	p.Settings = map[string]any{"model": "opus"}
@@ -133,12 +133,12 @@ func TestSyncRemovesWhatLeftTheProject(t *testing.T) {
 
 func TestSyncSaysUpToDateWhenNothingChanged(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 
 	r := e.must(e.sync("/w/app", app.SyncOptions{}))
 
-	if r.String() != "app is up to date at aaaaaaa in /w/app" {
+	if r.String() != "acme/app is up to date at aaaaaaa in /w/app" {
 		t.Errorf("events are:\n%s", r)
 	}
 }
@@ -147,13 +147,13 @@ func TestADeletedLinkIsLinkedAgainAndTheBrainKeepsItsItem(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("go-stack")
 	e.ownSkill("tdd")
-	e.listed("app", "/w/app").Skills = []string{"go-stack", "tdd"}
+	e.listed("acme/app", "/w/app").Skills = []string{"go-stack", "tdd"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	delete(e.trees.links, "/w/app/.claude/skills/go-stack")
 
 	r := e.must(e.sync("/w/app", app.SyncOptions{}))
 
-	if got := e.project("app").Skills; len(got) != 2 || e.brain.saves != 0 {
+	if got := e.project("acme/app").Skills; len(got) != 2 || e.brain.saves != 0 {
 		t.Errorf("skills are %v after %d saves, want both kept", got, e.brain.saves)
 	}
 	contains(t, r, "linked   /w/app/.claude/skills/go-stack -> /brain/skills/go-stack")
@@ -163,7 +163,7 @@ func TestANameTheTeamHasIsNotLinkedAndSyncSaysSo(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("go-stack")
 	e.ownSkill("tdd")
-	e.listed("app", "/w/app").Skills = []string{"go-stack", "tdd"}
+	e.listed("acme/app", "/w/app").Skills = []string{"go-stack", "tdd"}
 	e.trees.mkdirs("/w/app/.claude/skills/go-stack")
 
 	r := e.must(e.sync("/w/app", app.SyncOptions{}))
@@ -176,8 +176,8 @@ func TestANameTheTeamHasIsNotLinkedAndSyncSaysSo(t *testing.T) {
 
 func TestSyncHereSyncsOnlyTheTreeAroundTheDirectory(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
-	e.listed("other", "/w/other")
+	e.listed("acme/app", "/w/app")
+	e.listed("acme/other", "/w/other")
 	e.listedWorktree("/w/app-feature", "/w/app")
 
 	e.must(e.sync("/w/app-feature/src", app.SyncOptions{Here: true}))
@@ -192,11 +192,11 @@ func TestSyncHereSyncsOnlyTheTreeAroundTheDirectory(t *testing.T) {
 
 func TestSyncCleansACheckoutWhoseProjectLeftTheBrain(t *testing.T) {
 	e := newEnv(t)
-	p := e.listed("app", "/w/app")
+	p := e.listed("acme/app", "/w/app")
 	p.Settings = map[string]any{"model": "opus"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	e.trees.settings["/w/app/.claude/settings.local.json"]["outputStyle"] = "terse" // the user's own
-	delete(e.brain.m.Projects, "app")                                               // another machine removed it
+	delete(e.brain.m.Projects, "acme/app")                                          // another machine removed it
 
 	r := e.must(e.sync("/w/app", app.SyncOptions{}))
 
@@ -209,30 +209,30 @@ func TestSyncCleansACheckoutWhoseProjectLeftTheBrain(t *testing.T) {
 	if len(e.machine.machine.Checkouts) != 0 || len(e.machine.states) != 0 {
 		t.Errorf("the checkout %v or its state is still recorded", e.machine.machine.Checkouts)
 	}
-	contains(t, r, "cleaned  /w/app: project app left the Brain", "unlisted /w/app, a checkout of app: project app left the Brain: nerve project add app, in it, lists it again")
+	contains(t, r, "cleaned  /w/app: project acme/app left the Brain", "unlisted /w/app, a checkout of acme/app: project acme/app left the Brain: nerve project add acme/app, in it, lists it again")
 }
 
 func TestSyncHereUnlistsACheckoutWhoseProjectLeftTheBrain(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.must(e.sync("/w/app", app.SyncOptions{Here: true}))
-	delete(e.brain.m.Projects, "app")
+	delete(e.brain.m.Projects, "acme/app")
 
 	r := e.must(e.sync("/w/app", app.SyncOptions{Here: true}))
 
 	if len(e.machine.machine.Checkouts) != 0 {
 		t.Errorf("the cleaned checkout is still listed: %v", e.machine.machine.Checkouts)
 	}
-	contains(t, r, "cleaned  /w/app: project app left the Brain")
+	contains(t, r, "cleaned  /w/app: project acme/app left the Brain")
 }
 
 func TestSyncReportsAFailedCleanAndStillSyncsTheOthers(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("go-stack")
-	e.listed("app", "/w/app").Skills = []string{"go-stack"}
-	e.listed("gone", "/w/gone")
+	e.listed("acme/app", "/w/app").Skills = []string{"go-stack"}
+	e.listed("acme/gone", "/w/gone")
 	e.must(e.sync("/w", app.SyncOptions{}))
-	delete(e.brain.m.Projects, "gone")
+	delete(e.brain.m.Projects, "acme/gone")
 	e.trees.damaged["/w/gone"] = true                       // its clean fails
 	delete(e.trees.links, "/w/app/.claude/skills/go-stack") // a link to make again in the other checkout
 
@@ -257,7 +257,7 @@ func TestLinksAndSettingsGitCleanRemovedAreMadeAgain(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("go-stack")
 	e.ownSkill("py")
-	e.listed("app", "/w/app").Skills = []string{"go-stack", "py"}
+	e.listed("acme/app", "/w/app").Skills = []string{"go-stack", "py"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	for p := range e.trees.links {
 		delete(e.trees.links, p) // as git clean -fdx does
@@ -269,7 +269,7 @@ func TestLinksAndSettingsGitCleanRemovedAreMadeAgain(t *testing.T) {
 
 	r := e.must(e.sync("/w/app", app.SyncOptions{}))
 
-	if got := e.project("app").Skills; len(got) != 2 || e.brain.saves != 0 {
+	if got := e.project("acme/app").Skills; len(got) != 2 || e.brain.saves != 0 {
 		t.Errorf("skills are %v after %d saves, want both kept", got, e.brain.saves)
 	}
 	if _, ok := e.trees.links["/w/app/.claude/skills/py"]; !ok {
@@ -282,8 +282,8 @@ func TestLinksAndSettingsGitCleanRemovedAreMadeAgain(t *testing.T) {
 
 func TestAFullSyncUnlistsACheckoutThatIsGone(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
-	e.listed("gone", "/w/gone")
+	e.listed("acme/app", "/w/app")
+	e.listed("acme/gone", "/w/gone")
 	e.must(e.sync("/w", app.SyncOptions{}))
 	delete(e.trees.dirs, "/w/gone")
 
@@ -295,18 +295,18 @@ func TestAFullSyncUnlistsACheckoutThatIsGone(t *testing.T) {
 	if _, ok := e.machine.states["/w/gone"]; ok {
 		t.Errorf("the state of the gone checkout is kept")
 	}
-	contains(t, r, "unlisted /w/gone, a checkout of gone that is gone")
+	contains(t, r, "unlisted /w/gone, a checkout of acme/gone that is gone")
 	e.must(e.sync("/w", app.SyncOptions{}))
 }
 
 func TestAFullSyncReachesAListedWorktree(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("go-stack")
-	e.listed("app", "/w/app").Skills = []string{"go-stack"}
+	e.listed("acme/app", "/w/app").Skills = []string{"go-stack"}
 	e.listedWorktree("/w/app-feature", "/w/app")
 	e.must(e.sync("/w/app-feature", app.SyncOptions{Here: true}))
 	e.ownSkill("tdd")
-	e.project("app").Skills = []string{"tdd"}
+	e.project("acme/app").Skills = []string{"tdd"}
 
 	e.must(e.sync("/w", app.SyncOptions{}))
 
@@ -316,14 +316,14 @@ func TestAFullSyncReachesAListedWorktree(t *testing.T) {
 	if _, ok := e.trees.links["/w/app-feature/.claude/skills/go-stack"]; ok {
 		t.Errorf("the worktree kept the skill the project dropped")
 	}
-	delete(e.brain.m.Projects, "app")
+	delete(e.brain.m.Projects, "acme/app")
 
 	r := e.must(e.sync("/w", app.SyncOptions{}))
 
 	if len(e.trees.links) > 0 {
 		t.Errorf("links are left: %v", e.trees.links)
 	}
-	contains(t, r, "cleaned  /w/app-feature: project app left the Brain")
+	contains(t, r, "cleaned  /w/app-feature: project acme/app left the Brain")
 	delete(e.trees.dirs, "/w/app-feature")
 	e.must(e.sync("/w", app.SyncOptions{}))
 	if len(e.machine.states) > 0 {
@@ -333,7 +333,7 @@ func TestAFullSyncReachesAListedWorktree(t *testing.T) {
 
 func TestAStateThatCannotBeSavedFailsTheTree(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.machine.fail["SaveState"] = errors.New("state: read-only")
 
 	r, err := e.sync("/w/app", app.SyncOptions{Here: true})
@@ -346,9 +346,9 @@ func TestAStateThatCannotBeSavedFailsTheTree(t *testing.T) {
 
 func TestACleanThatCannotDropTheStateKeepsTheCheckoutListed(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.must(e.sync("/w/app", app.SyncOptions{Here: true}))
-	delete(e.brain.m.Projects, "app")
+	delete(e.brain.m.Projects, "acme/app")
 	e.machine.fail["DropState"] = errors.New("state: read-only")
 
 	r, err := e.sync("/w/app", app.SyncOptions{Here: true})
@@ -361,7 +361,7 @@ func TestACleanThatCannotDropTheStateKeepsTheCheckoutListed(t *testing.T) {
 
 func TestSyncFailsWhenTheBrainCannotSync(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.brain.syncErr = errors.New("sync /brain: diverged")
 
 	_, err := e.sync("/w/app", app.SyncOptions{})
@@ -375,7 +375,7 @@ func TestSyncKeepsLinksOutOfGitEvenWhenLinkingFailsPartWay(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("a-skill")
 	e.ownSkill("go-stack")
-	e.listed("app", "/w/app").Skills = []string{"a-skill", "go-stack"}
+	e.listed("acme/app", "/w/app").Skills = []string{"a-skill", "go-stack"}
 	e.trees.linkErr = map[string]error{"/w/app/.claude/skills/go-stack": errors.New("read-only")}
 
 	r, err := e.sync("/w/app", app.SyncOptions{})
@@ -391,7 +391,7 @@ func TestSyncKeepsLinksOutOfGitEvenWhenLinkingFailsPartWay(t *testing.T) {
 func TestWorktreesShareOneExcludeBlock(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("go-stack")
-	e.listed("app", "/w/app").Skills = []string{"go-stack"}
+	e.listed("acme/app", "/w/app").Skills = []string{"go-stack"}
 	e.listedWorktree("/w/app-feature", "/w/app")
 	e.must(e.sync("/w/app", app.SyncOptions{Here: true}))
 	e.trees.mkdirs("/w/app-feature/.claude/skills/go-stack") // the team's, on this branch
@@ -402,7 +402,7 @@ func TestWorktreesShareOneExcludeBlock(t *testing.T) {
 	if got := e.trees.excludes["/w/app/.git"]; !reflect.DeepEqual(got, want) {
 		t.Errorf("excluded %v, want the links of both trees", got)
 	}
-	e.must(&recorder{}, e.app.RemoveProject("app", &recorder{}))
+	e.must(&recorder{}, e.app.RemoveProject("acme/app", &recorder{}))
 	if got := e.trees.excludes["/w/app/.git"]; got != nil {
 		t.Errorf("excluded %v after both trees were cleaned", got)
 	}
@@ -410,14 +410,14 @@ func TestWorktreesShareOneExcludeBlock(t *testing.T) {
 
 func TestCleaningOneWorktreeKeepsTheOthersLinksExcluded(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.listedWorktree("/w/app-feature", "/w/app")
 	e.ownSkill("go-stack")
-	e.project("app").Skills = []string{"go-stack"}
+	e.project("acme/app").Skills = []string{"go-stack"}
 	e.must(e.sync("/w/app-feature", app.SyncOptions{Here: true}))
-	e.project("app").Skills = nil
+	e.project("acme/app").Skills = nil
 	e.must(e.sync("/w/app", app.SyncOptions{Here: true}))
-	delete(e.brain.m.Projects, "app")
+	delete(e.brain.m.Projects, "acme/app")
 
 	e.must(e.sync("/w/app", app.SyncOptions{Here: true}))
 
@@ -428,7 +428,7 @@ func TestCleaningOneWorktreeKeepsTheOthersLinksExcluded(t *testing.T) {
 
 func TestSyncRefusesItemsTheBrainCannotGive(t *testing.T) {
 	e := newEnv(t)
-	p := e.listed("app", "/w/app")
+	p := e.listed("acme/app", "/w/app")
 	p.Hooks, p.Plugins = []string{"ghost"}, []string{"bad"}
 
 	r, err := e.sync("/w/app", app.SyncOptions{})
@@ -445,7 +445,7 @@ func TestSyncRefusesItemsTheBrainCannotGive(t *testing.T) {
 func TestSyncLeavesALinkSomeonePointedElsewhere(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("go-stack")
-	p := e.listed("app", "/w/app")
+	p := e.listed("acme/app", "/w/app")
 	p.Skills = []string{"go-stack"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	e.trees.links["/w/app/.claude/skills/go-stack"] = "/home/me/my-go-stack"
@@ -468,7 +468,7 @@ func TestSyncLeavesALinkSomeonePointedElsewhere(t *testing.T) {
 
 func TestSyncTakesAnApprovalAsOnePersonalItem(t *testing.T) {
 	e := newEnv(t)
-	p := e.listed("app", "/w/app")
+	p := e.listed("acme/app", "/w/app")
 	p.Settings = map[string]any{"permissions": map[string]any{"allow": []any{"Read"}}}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	allow := e.settings("/w/app")["permissions"].(map[string]any)
@@ -487,7 +487,7 @@ func TestSyncTakesAnApprovalAsOnePersonalItem(t *testing.T) {
 func TestADamagedExcludeBlockRefusesTheTreeBeforeAnyLink(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("go-stack")
-	e.listed("app", "/w/app").Skills = []string{"go-stack"}
+	e.listed("acme/app", "/w/app").Skills = []string{"go-stack"}
 	e.trees.damaged["/w/app"] = true
 
 	r, err := e.sync("/w/app", app.SyncOptions{})
@@ -507,9 +507,9 @@ func TestWorktreesOfABareRepoShareItsExcludeBlock(t *testing.T) {
 	for _, dir := range []string{"/w/main", "/w/feature"} { // each its own checkout, one git folder
 		e.trees.trees = append(e.trees.trees, domain.Tree{Top: dir, Repo: "/w/repo.git"})
 		e.trees.dirs[dir] = true
-		e.machine.machine.Checkouts = append(e.machine.machine.Checkouts, domain.Checkout{Path: dir, Project: "app"})
+		e.machine.machine.Checkouts = append(e.machine.machine.Checkouts, domain.Checkout{Path: dir, Project: "acme/app"})
 	}
-	e.brain.m.Projects["app"] = &domain.Project{Skills: []string{"go-stack"}}
+	e.brain.m.Projects["acme/app"] = &domain.Project{Skills: []string{"go-stack"}}
 	e.must(e.sync("/w/main", app.SyncOptions{Here: true}))
 	e.trees.mkdirs("/w/feature/.claude/skills/go-stack")
 
@@ -525,13 +525,13 @@ func lostWorktree(t *testing.T) *env {
 	t.Helper()
 	e := newEnv(t)
 	e.ownSkill("go-stack")
-	p := e.listed("app", "/w/app")
+	p := e.listed("acme/app", "/w/app")
 	p.Skills, p.Settings = []string{"go-stack"}, map[string]any{"model": "opus"}
 	e.listedWorktree("/w/app-feature", "/w/app")
 	e.trees.dirs["/w/app/.git"] = true
 	e.must(e.sync("/w/app-feature", app.SyncOptions{Here: true}))
 	e.trees.lost["/w/app-feature"] = true // say, git worktree prune
-	delete(e.brain.m.Projects, "app")
+	delete(e.brain.m.Projects, "acme/app")
 	return e
 }
 
@@ -547,7 +547,7 @@ func TestAWorktreeGitCannotLocateIsCleanedWhenItsProjectLeaves(t *testing.T) {
 
 func TestAWorktreeGitCannotLocateIsKeptWhileItsProjectIsInTheBrain(t *testing.T) {
 	e := lostWorktree(t)
-	e.brain.m.Projects["app"] = &domain.Project{Skills: []string{"go-stack"}}
+	e.brain.m.Projects["acme/app"] = &domain.Project{Skills: []string{"go-stack"}}
 
 	r, err := e.sync("/w", app.SyncOptions{})
 
@@ -569,7 +569,7 @@ func TestCleaningAWorktreeGitCannotLocateReportsWhatItLeftInInfoExclude(t *testi
 
 func TestSyncWhoseSettingsCannotBeWrittenReportsNothingSet(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
+	e.listed("acme/app", "/w/app").Settings = map[string]any{"model": "opus"}
 	e.trees.writeErr = errors.New("settings.local.json: read-only")
 
 	r, err := e.sync("/w/app", app.SyncOptions{Here: true})
@@ -581,8 +581,8 @@ func TestSyncWhoseSettingsCannotBeWrittenReportsNothingSet(t *testing.T) {
 
 func TestAFullSyncWhoseMachineFileCannotBeSavedReportsNothingUnlisted(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
-	e.listed("gone", "/w/gone")
+	e.listed("acme/app", "/w/app")
+	e.listed("acme/gone", "/w/gone")
 	e.must(e.sync("/w", app.SyncOptions{}))
 	delete(e.trees.dirs, "/w/gone")
 	e.machine.fail["Save"] = errors.New("config.json: read-only")
@@ -598,7 +598,7 @@ func TestSyncRefusesATreeWhereAFolderOrFileNerveWritesIsALink(t *testing.T) {
 	for _, rel := range []string{".claude/skills", ".claude/agents", ".claude/settings.local.json"} {
 		t.Run(rel, func(t *testing.T) {
 			e := newEnv(t)
-			e.listed("app", "/w/app")
+			e.listed("acme/app", "/w/app")
 			e.trees.links["/w/app/"+rel] = "/home/me/elsewhere"
 
 			_, err := e.sync("/w/app", app.SyncOptions{})
@@ -612,19 +612,19 @@ func TestSyncRefusesATreeWhereAFolderOrFileNerveWritesIsALink(t *testing.T) {
 
 func TestCleaningATreeWhoseSettingsFileIsALinkLeavesItAndSaysSo(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	written := e.settings("/w/app")
 	delete(e.trees.settings, "/w/app/.claude/settings.local.json")
 	e.trees.links["/w/app/.claude/settings.local.json"] = "/home/me/dot/settings.json"
 	e.trees.settings["/home/me/dot/settings.json"] = written
 
-	err := e.app.RemoveProject("app", &recorder{})
+	err := e.app.RemoveProject("acme/app", &recorder{})
 
 	if err == nil || !strings.Contains(err.Error(), ".claude/settings.local.json is a link") {
 		t.Errorf("got %v, want the link named", err)
 	}
-	if _, kept := e.trees.links["/w/app/.claude/settings.local.json"]; !kept || e.project("app") == nil {
+	if _, kept := e.trees.links["/w/app/.claude/settings.local.json"]; !kept || e.project("acme/app") == nil {
 		t.Errorf("project rm went on through a link")
 	}
 }
@@ -633,7 +633,7 @@ func TestASourceSkillThatCannotBeFetchedCostsOnlyThatSkill(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("go-stack")
 	e.brain.m.Sources = []domain.Source{{Repo: "acme/up", SHA: strings.Repeat("1", 40), Skills: []string{"grilling"}}}
-	p := e.listed("app", "/w/app")
+	p := e.listed("acme/app", "/w/app")
 	p.Skills, p.Settings = []string{"grilling", "go-stack"}, map[string]any{"model": "opus"}
 
 	r := e.must(e.sync("/w/app", app.SyncOptions{Here: true}))
@@ -649,7 +649,7 @@ func TestASourceSkillThatCannotBeFetchedKeepsItsLink(t *testing.T) {
 	src := domain.Source{Repo: "acme/up", SHA: strings.Repeat("1", 40), Skills: []string{"grilling"}}
 	e.brain.m.Sources = []domain.Source{src}
 	e.sources.skills["acme/up@"+src.SHA+"/grilling"] = domain.Skill{Name: "grilling", Dir: "/cache/acme/up/grilling"}
-	e.listed("app", "/w/app").Skills = []string{"grilling"}
+	e.listed("acme/app", "/w/app").Skills = []string{"grilling"}
 	e.must(e.sync("/w/app", app.SyncOptions{Here: true}))
 	delete(e.sources.skills, "acme/up@"+src.SHA+"/grilling") // say, offline with a cold cache
 
@@ -664,18 +664,18 @@ func TestASourceSkillThatCannotBeFetchedKeepsItsLink(t *testing.T) {
 func TestASyncThatChangesNothingIsUpToDateDespiteAStandingProblem(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("go-stack")
-	e.listed("app", "/w/app").Skills = []string{"go-stack"}
+	e.listed("acme/app", "/w/app").Skills = []string{"go-stack"}
 	e.trees.mkdirs("/w/app/.claude/skills/go-stack")
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 
 	r := e.must(e.sync("/w/app", app.SyncOptions{}))
 
-	contains(t, r, "app is up to date at aaaaaaa in /w/app")
+	contains(t, r, "acme/app is up to date at aaaaaaa in /w/app")
 }
 
 func TestALinkThatAlreadyPointsWhereNerveWouldIsAdoptedQuietly(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.trees.links["/w/app/.claude/skills/nerve"] = "/cache/nerve/skill/nerve" // left by a checkout that moved
 
 	r := e.must(e.sync("/w/app", app.SyncOptions{}))
@@ -690,7 +690,7 @@ func TestALinkThatAlreadyPointsWhereNerveWouldIsAdoptedQuietly(t *testing.T) {
 
 func TestASettingTheBrainDoesNotSetIsPersonalAndReportedOnce(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app").Settings = map[string]any{"permissions": map[string]any{"allow": []any{"Read"}}}
+	e.listed("acme/app", "/w/app").Settings = map[string]any{"permissions": map[string]any{"allow": []any{"Read"}}}
 	e.trees.settings["/w/app/.claude/settings.local.json"] = map[string]any{"outputStyle": "terse", "env": map[string]any{"TOKEN": "x"}}
 
 	r, err := e.sync("/w/app", app.SyncOptions{})
@@ -712,18 +712,18 @@ func TestASettingTheBrainDoesNotSetIsPersonalAndReportedOnce(t *testing.T) {
 
 func TestASyncThatFindsOnlyAPersonalSettingIsUpToDate(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
+	e.listed("acme/app", "/w/app").Settings = map[string]any{"model": "opus"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	e.trees.settings["/w/app/.claude/settings.local.json"]["outputStyle"] = "terse"
 
 	r := e.must(e.sync("/w/app", app.SyncOptions{}))
 
-	contains(t, r, "app is up to date at aaaaaaa in /w/app")
+	contains(t, r, "acme/app is up to date at aaaaaaa in /w/app")
 }
 
 func TestAFirstSyncOverwritesWhatTheCheckoutHeldAndSaysWhatItWas(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
+	e.listed("acme/app", "/w/app").Settings = map[string]any{"model": "opus"}
 	e.trees.settings["/w/app/.claude/settings.local.json"] = map[string]any{"model": "sonnet"}
 
 	r := e.must(e.sync("/w/app", app.SyncOptions{}))
@@ -737,7 +737,7 @@ func TestAFirstSyncOverwritesWhatTheCheckoutHeldAndSaysWhatItWas(t *testing.T) {
 func TestASyncOfAMovedCheckoutOverwritesWhatItHoldsOtherwise(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("go-stack")
-	p := e.listed("app", "/w/old")
+	p := e.listed("acme/app", "/w/old")
 	p.Skills, p.Settings = []string{"go-stack"}, map[string]any{"model": "opus"}
 	e.must(e.sync("/w/old", app.SyncOptions{}))
 	links, settings := e.trees.links, copySettings(e.settings("/w/old")) // as moved, with .git, to /w/new
@@ -748,7 +748,7 @@ func TestASyncOfAMovedCheckoutOverwritesWhatItHoldsOtherwise(t *testing.T) {
 	settings["model"] = "sonnet"
 	e.trees.settings["/w/new/.claude/settings.local.json"] = settings
 	e.checkout("/w/new")
-	e.machine.machine.Checkouts = []domain.Checkout{{Path: "/w/new", Project: "app"}}
+	e.machine.machine.Checkouts = []domain.Checkout{{Path: "/w/new", Project: "acme/app"}}
 
 	r := e.must(e.sync("/w/new", app.SyncOptions{Here: true}))
 
@@ -760,7 +760,7 @@ func TestASyncOfAMovedCheckoutOverwritesWhatItHoldsOtherwise(t *testing.T) {
 
 func TestAListedCheckoutGitCannotLocateNamesTheFix(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.trees.lost["/w/app"] = true // say, its .git removed
 
 	r, err := e.sync("/w", app.SyncOptions{})
@@ -773,7 +773,7 @@ func TestAListedCheckoutGitCannotLocateNamesTheFix(t *testing.T) {
 
 func TestASyncReplacesAStateItCannotRead(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.trees.links["/w/app/.claude/skills/nerve"] = "/cache/nerve/skill/nerve" // made by a sync before
 	e.machine.states["/w/app"] = domain.TreeState{Path: "/w/app"}
 	e.machine.unreadable["/w/app"] = true
@@ -783,15 +783,15 @@ func TestASyncReplacesAStateItCannotRead(t *testing.T) {
 	if st := e.machine.states["/w/app"]; e.machine.unreadable["/w/app"] || st.Links[".claude/skills/nerve"].Target == "" {
 		t.Errorf("state is %+v, want a new one that holds nerve's link", st)
 	}
-	contains(t, r, "problem  /w/app: nerve cannot read its state at /cfg/nerve/state/x.json: invalid character: dropped", "synced   app")
+	contains(t, r, "problem  /w/app: nerve cannot read its state at /cfg/nerve/state/x.json: invalid character: dropped", "synced   acme/app")
 }
 
 func TestSyncRefusesAListedCheckoutBelowTheTopOfItsRepo(t *testing.T) {
 	e := newEnv(t)
 	e.checkout("/w/app")
 	e.trees.dirs["/w/app/sub"] = true
-	e.brain.m.Projects["app"] = &domain.Project{}
-	e.machine.machine.Checkouts = []domain.Checkout{{Path: "/w/app/sub", Project: "app"}}
+	e.brain.m.Projects["acme/app"] = &domain.Project{}
+	e.machine.machine.Checkouts = []domain.Checkout{{Path: "/w/app/sub", Project: "acme/app"}}
 
 	r, err := e.sync("/w", app.SyncOptions{})
 
@@ -803,13 +803,13 @@ func TestSyncRefusesAListedCheckoutBelowTheTopOfItsRepo(t *testing.T) {
 
 func TestASettingsFileMadeAgainKeepsNothingOfNervesAfterRemoval(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
+	e.listed("acme/app", "/w/app").Settings = map[string]any{"model": "opus"}
 	e.trees.settings["/w/app/.claude/settings.local.json"] = map[string]any{"model": "opus"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	delete(e.trees.settings, "/w/app/.claude/settings.local.json") // as git clean -x does
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 
-	e.must(&recorder{}, e.app.RemoveProject("app", &recorder{}))
+	e.must(&recorder{}, e.app.RemoveProject("acme/app", &recorder{}))
 
 	if got := jsonText(e.settings("/w/app")); got != "{}" {
 		t.Errorf("settings are %s, want nerve's taken out, and the file kept", got)
@@ -818,9 +818,9 @@ func TestASettingsFileMadeAgainKeepsNothingOfNervesAfterRemoval(t *testing.T) {
 
 func TestACleanThatCannotRemoveALinkKeepsTheState(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.must(e.sync("/w/app", app.SyncOptions{}))
-	delete(e.brain.m.Projects, "app")
+	delete(e.brain.m.Projects, "acme/app")
 	e.trees.removeErr["/w/app/.claude/skills/nerve"] = errors.New("permission denied")
 
 	r, err := e.sync("/w/app", app.SyncOptions{Here: true})
@@ -833,9 +833,9 @@ func TestACleanThatCannotRemoveALinkKeepsTheState(t *testing.T) {
 
 func TestACleanThatCannotReadTheSettingsKeepsTheState(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
+	e.listed("acme/app", "/w/app").Settings = map[string]any{"model": "opus"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
-	delete(e.brain.m.Projects, "app")
+	delete(e.brain.m.Projects, "acme/app")
 	e.trees.readErr["/w/app/.claude/settings.local.json"] = errors.New("settings.local.json: invalid character")
 
 	r, err := e.sync("/w/app", app.SyncOptions{Here: true})
@@ -857,12 +857,12 @@ func TestPushPassesTheMessageOnceTheBrainHoldsNothingCheckReports(t *testing.T) 
 	contains(t, r, "problem  brain.json: user.settings.apiKeyHelper: not an allowed setting")
 
 	e.brain.m.UserSettings = nil
-	e.brain.m.Projects["app"] = &domain.Project{Skills: []string{"gone"}} // its folder deleted
+	e.brain.m.Projects["acme/app"] = &domain.Project{Skills: []string{"gone"}} // its folder deleted
 	if err := e.app.Push("drop gone", false, &recorder{}); err == nil || len(e.brain.pushed) > 0 {
 		t.Errorf("pushed a Brain whose project lists a skill it lacks: %v", err)
 	}
 
-	delete(e.brain.m.Projects, "app")
+	delete(e.brain.m.Projects, "acme/app")
 	e.must(&recorder{}, e.app.Push("add go-stack", false, &recorder{}))
 	if !slices.Equal(e.brain.pushed, []string{"add go-stack"}) {
 		t.Errorf("pushed %q", e.brain.pushed)
@@ -871,7 +871,7 @@ func TestPushPassesTheMessageOnceTheBrainHoldsNothingCheckReports(t *testing.T) 
 
 func TestSyncNeverReachesAWorktreeNoOneListed(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.worktree("/w/app-feature", "/w/app")
 
 	e.must(e.sync("/w", app.SyncOptions{}))
@@ -886,7 +886,7 @@ func TestSyncNeverReachesAWorktreeNoOneListed(t *testing.T) {
 
 func TestATeamSkillNamedNerveIsNotCalledYours(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.trees.mkdirs("/w/app/.claude/skills/nerve") // the team's
 
 	r := e.must(e.sync("/w/app", app.SyncOptions{}))
@@ -900,7 +900,7 @@ func TestATeamSkillNamedNerveIsNotCalledYours(t *testing.T) {
 func TestASecondSyncWritesNothingInTheProject(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("go-stack")
-	p := e.listed("app", "/w/app")
+	p := e.listed("acme/app", "/w/app")
 	p.Skills, p.Settings = []string{"go-stack"}, map[string]any{"model": "opus"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	e.trees.writes = 0
@@ -910,7 +910,7 @@ func TestASecondSyncWritesNothingInTheProject(t *testing.T) {
 	if e.trees.writes > 0 {
 		t.Errorf("a second sync wrote %d times in the project:\n%s", e.trees.writes, r)
 	}
-	if r.String() != "app is up to date at aaaaaaa in /w/app" {
+	if r.String() != "acme/app is up to date at aaaaaaa in /w/app" {
 		t.Errorf("a second sync says:\n%s", r)
 	}
 }
@@ -918,7 +918,7 @@ func TestASecondSyncWritesNothingInTheProject(t *testing.T) {
 func TestSyncCleansAMovedCheckoutOfAProjectThatLeftTheBrain(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("go-stack")
-	e.listed("app", "/w/app").Skills = []string{"go-stack"}
+	e.listed("acme/app", "/w/app").Skills = []string{"go-stack"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	// The checkout moves: its links and settings come along, its state
 	// does not.
@@ -931,8 +931,8 @@ func TestSyncCleansAMovedCheckoutOfAProjectThatLeftTheBrain(t *testing.T) {
 	}
 	e.trees.settings["/w/moved/.claude/settings.local.json"] = copySettings(e.settings("/w/app"))
 	e.trees.excludes["/w/moved/.git"] = slices.Clone(e.trees.excludes["/w/app/.git"])
-	e.machine.machine.Checkouts = []domain.Checkout{{Path: "/w/moved", Project: "app"}}
-	delete(e.brain.m.Projects, "app")
+	e.machine.machine.Checkouts = []domain.Checkout{{Path: "/w/moved", Project: "acme/app"}}
+	delete(e.brain.m.Projects, "acme/app")
 
 	r := e.must(e.sync("/w", app.SyncOptions{}))
 
@@ -947,16 +947,16 @@ func TestSyncCleansAMovedCheckoutOfAProjectThatLeftTheBrain(t *testing.T) {
 	if s := e.settings("/w/moved"); s["hooks"] != nil {
 		t.Errorf("the session report's hook stays: %v", s)
 	}
-	contains(t, r, "cleaned  /w/moved: project app left the Brain")
+	contains(t, r, "cleaned  /w/moved: project acme/app left the Brain")
 }
 
 func TestAnUnreadableStateOfAWorktreeKeepsItsLinksOutOfGit(t *testing.T) {
 	e := newEnv(t)
 	e.brain.agents["rev"] = true
-	e.listed("p", "/w/main")
+	e.listed("acme/p", "/w/main")
 	e.worktree("/w/wt", "/w/main")
-	e.machine.machine.Checkouts = append(e.machine.machine.Checkouts, domain.Checkout{Path: "/w/wt", Project: "q"})
-	e.brain.m.Projects["q"] = &domain.Project{Agents: []string{"rev"}}
+	e.machine.machine.Checkouts = append(e.machine.machine.Checkouts, domain.Checkout{Path: "/w/wt", Project: "acme/q"})
+	e.brain.m.Projects["acme/q"] = &domain.Project{Agents: []string{"rev"}}
 	e.must(e.sync("/w", app.SyncOptions{}))
 	e.machine.unreadable["/w/wt"] = true
 
@@ -969,7 +969,7 @@ func TestAnUnreadableStateOfAWorktreeKeepsItsLinksOutOfGit(t *testing.T) {
 
 func TestSyncDropsTheStateOfAGoneCheckoutOnlyOnceItIsUnlisted(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	delete(e.trees.dirs, "/w/app")
 	e.machine.fail["Save"] = errors.New("config.json: read-only")
@@ -985,20 +985,20 @@ func TestSyncDropsTheStateOfAGoneCheckoutOnlyOnceItIsUnlisted(t *testing.T) {
 
 func TestSyncOfEveryCheckoutOverwritesTheDriftOfEach(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
+	e.listed("acme/app", "/w/app").Settings = map[string]any{"model": "opus"}
 	e.listedWorktree("/w/app2", "/w/app")
 	e.must(e.sync("/w", app.SyncOptions{}))
 	e.trees.settings["/w/app2/.claude/settings.local.json"]["model"] = "haiku"
 
 	r := e.must(e.sync("/w", app.SyncOptions{}))
 
-	contains(t, r, `set      /w/app2/.claude/settings.local.json: model = "opus" (was "haiku")`, "app is up to date at aaaaaaa in /w/app")
+	contains(t, r, `set      /w/app2/.claude/settings.local.json: model = "opus" (was "haiku")`, "acme/app is up to date at aaaaaaa in /w/app")
 }
 
 func TestSyncOfAMovedCheckoutTakesOutTheLinksItsNewProjectDoesNotList(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("mine")
-	e.listed("app", "/w/app").Skills = []string{"mine"}
+	e.listed("acme/app", "/w/app").Skills = []string{"mine"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	// Moved, then listed as another project: its state stays with the old path.
 	e.checkout("/w/moved")
@@ -1008,8 +1008,8 @@ func TestSyncOfAMovedCheckoutTakesOutTheLinksItsNewProjectDoesNotList(t *testing
 		}
 	}
 	e.trees.dirs["/w/moved/.claude/skills"] = true
-	e.brain.m.Projects["app2"] = &domain.Project{}
-	e.machine.machine.Checkouts = []domain.Checkout{{Path: "/w/moved", Project: "app2"}}
+	e.brain.m.Projects["acme/app2"] = &domain.Project{}
+	e.machine.machine.Checkouts = []domain.Checkout{{Path: "/w/moved", Project: "acme/app2"}}
 
 	r := e.must(e.sync("/w/moved", app.SyncOptions{Here: true}))
 
@@ -1021,7 +1021,7 @@ func TestSyncOfAMovedCheckoutTakesOutTheLinksItsNewProjectDoesNotList(t *testing
 func TestStatusReportsALinkWhoseTargetIsGone(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("mine")
-	e.listed("app", "/w/app").Skills = []string{"mine"}
+	e.listed("acme/app", "/w/app").Skills = []string{"mine"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	e.trees.dangling["/brain/skills/mine"] = true
 	r := &recorder{}
@@ -1033,7 +1033,7 @@ func TestStatusReportsALinkWhoseTargetIsGone(t *testing.T) {
 
 func TestAddItemRefusesAnOwnItemItsRemoteLacks(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.ownSkill("fresh")
 	e.brain.agents["rev"] = true
 	e.brain.notPushed = map[string]bool{"skills/fresh": true, "agents/rev.md": true}
@@ -1056,7 +1056,7 @@ func TestSyncHereOfACheckoutItWouldRefuseLeavesTheBrainAsItIs(t *testing.T) {
 		"linked":    func(e *env) { e.trees.links["/w/app/.claude"] = "/elsewhere" },
 	} {
 		e := newEnv(t)
-		e.listed("app", "/w/app")
+		e.listed("acme/app", "/w/app")
 		refuse(e)
 
 		if _, err := e.sync("/w/app", app.SyncOptions{Here: true}); err == nil || e.brain.syncs != 0 {
@@ -1068,7 +1068,7 @@ func TestSyncHereOfACheckoutItWouldRefuseLeavesTheBrainAsItIs(t *testing.T) {
 func TestStatusCountsALinkThatIsGoneAsWaiting(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("go")
-	e.listed("app", "/w/app").Skills = []string{"go"}
+	e.listed("acme/app", "/w/app").Skills = []string{"go"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	delete(e.trees.links, "/w/app/.claude/skills/go")
 	r := &recorder{}

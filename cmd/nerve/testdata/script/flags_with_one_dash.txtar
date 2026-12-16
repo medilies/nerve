@@ -4,7 +4,7 @@
 
 exec nerve init brain
 cd proj
-exec nerve project add app
+exec nerve project add acme/app
 
 ! exec nerve setting set -all model
 stderr '-all is not a flag nerve knows: put -- before a word that starts with -'

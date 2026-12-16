@@ -14,34 +14,36 @@ const (
 
 func TestValidateRefusesWhatAManifestCannotHold(t *testing.T) {
 	for want, m := range map[string]domain.Manifest{
-		"is not owner/name":                                    {Sources: []domain.Source{{Repo: "acme", SHA: sha, Skills: []string{"x"}}}},
-		`"../x" is not owner/name`:                             {Sources: []domain.Source{{Repo: "../x", SHA: sha, Skills: []string{"x"}}}},
-		`"acme/." is not owner/name`:                           {Sources: []domain.Source{{Repo: "acme/.", SHA: sha, Skills: []string{"x"}}}},
-		"sha must be a full":                                   {Sources: []domain.Source{{Repo: "acme/up", SHA: "main", Skills: []string{"x"}}}},
-		"acme/up: no skills":                                   {Sources: []domain.Source{{Repo: "acme/up", SHA: sha}}},
-		`path "../x" must be a folder in`:                      {Sources: []domain.Source{{Repo: "acme/up", SHA: sha, Path: "../x", Skills: []string{"x"}}}},
-		`path "/x" must be a folder in`:                        {Sources: []domain.Source{{Repo: "acme/up", SHA: sha, Path: "/x", Skills: []string{"x"}}}},
-		`path "a/./b" must be a folder in`:                     {Sources: []domain.Source{{Repo: "acme/up", SHA: sha, Path: "a/./b", Skills: []string{"x"}}}},
-		"needs an event and a command":                         {Hooks: map[string]domain.Hook{"fmt": {Event: "Stop"}}},
-		`hook "Fmt" must be lowercase`:                         {Hooks: map[string]domain.Hook{"Fmt": {Event: "Stop", Command: "x"}}},
-		`project "App" must be lowercase`:                      {Projects: map[string]*domain.Project{"App": {}}},
-		`skill "../x" must be lowercase`:                       {Projects: map[string]*domain.Project{"app": {Skills: []string{"../x"}}}},
-		`agent "a/b" must be lowercase`:                        {Projects: map[string]*domain.Project{"app": {Agents: []string{"a/b"}}}},
-		`hook "Fmt" must be lowercase w`:                       {Projects: map[string]*domain.Project{"app": {Hooks: []string{"Fmt"}}}},
-		`up: skill ".." must be`:                               {Sources: []domain.Source{{Repo: "acme/up", SHA: sha, Skills: []string{".."}}}},
-		`allowedSettings: "a..b" is not`:                       {AllowedSettings: []string{"a..b"}},
-		`acme/up is in sources twice without a path`:           {Sources: []domain.Source{{Repo: "acme/up", SHA: sha, Skills: []string{"x"}}, {Repo: "Acme/Up", SHA: sha, Skills: []string{"y"}}}},
-		`acme/up is in sources twice with path "skills/eng"`:   {Sources: []domain.Source{{Repo: "acme/up", SHA: sha, Path: "skills/eng", Skills: []string{"x"}}, {Repo: "acme/up", SHA: sha, Path: "skills/eng", Skills: []string{"y"}}}},
-		`acme/up is pinned at two commits`:                     {Sources: []domain.Source{{Repo: "acme/up", SHA: sha, Path: "a", Skills: []string{"x"}}, {Repo: "acme/up", SHA: other, Path: "b", Skills: []string{"y"}}}},
-		`acme/up: sha must be a full`:                          {Sources: []domain.Source{{Repo: "acme/up", SHA: sha, Path: "a", Skills: []string{"x"}}, {Repo: "acme/up", SHA: "abc", Path: "b", Skills: []string{"y"}}}},
-		`"hooks.Stop" is written by nerve`:                     {AllowedSettings: []string{"hooks.Stop"}},
-		`"enabledPlugins" is written by`:                       {AllowedSettings: []string{"enabledPlugins"}},
-		`app: skill "foo" is listed twice`:                     {Projects: map[string]*domain.Project{"app": {Skills: []string{"foo", "foo"}}}},
-		`app: agent "rv" is listed twice`:                      {Projects: map[string]*domain.Project{"app": {Agents: []string{"rv", "rv"}}}},
-		`app: hook "fmt" is listed twice`:                      {Projects: map[string]*domain.Project{"app": {Hooks: []string{"fmt", "fmt"}}}},
-		`plugin "a@b" is listed twice`:                         {Projects: map[string]*domain.Project{"app": {Plugins: []string{"a@b", "a@b"}}}},
-		`user.settings.x: settings cannot hold null`:           {UserSettings: map[string]any{"x": nil}},
-		`projects.app.settings.a.b: settings cannot hold null`: {Projects: map[string]*domain.Project{"app": {Settings: map[string]any{"a": map[string]any{"b": []any{nil}}}}}},
+		"is not owner/name":                                      {Sources: []domain.Source{{Repo: "acme", SHA: sha, Skills: []string{"x"}}}},
+		`"../x" is not owner/name`:                               {Sources: []domain.Source{{Repo: "../x", SHA: sha, Skills: []string{"x"}}}},
+		`"acme/." is not owner/name`:                             {Sources: []domain.Source{{Repo: "acme/.", SHA: sha, Skills: []string{"x"}}}},
+		"sha must be a full":                                     {Sources: []domain.Source{{Repo: "acme/up", SHA: "main", Skills: []string{"x"}}}},
+		"acme/up: no skills":                                     {Sources: []domain.Source{{Repo: "acme/up", SHA: sha}}},
+		`path "../x" must be a folder in`:                        {Sources: []domain.Source{{Repo: "acme/up", SHA: sha, Path: "../x", Skills: []string{"x"}}}},
+		`path "/x" must be a folder in`:                          {Sources: []domain.Source{{Repo: "acme/up", SHA: sha, Path: "/x", Skills: []string{"x"}}}},
+		`path "a/./b" must be a folder in`:                       {Sources: []domain.Source{{Repo: "acme/up", SHA: sha, Path: "a/./b", Skills: []string{"x"}}}},
+		"needs an event and a command":                           {Hooks: map[string]domain.Hook{"fmt": {Event: "Stop"}}},
+		`hook "Fmt" must be lowercase`:                           {Hooks: map[string]domain.Hook{"Fmt": {Event: "Stop", Command: "x"}}},
+		`project "acme/.." must be <owner>/<repo> in lowercase`:  {Projects: map[string]*domain.Project{"acme/..": {}}},
+		`project "Acme/app" must be <owner>/<repo> in lowercase`: {Projects: map[string]*domain.Project{"Acme/app": {}}},
+		`brain.json: project "billing" must be <owner>/<repo> in lowercase, such as acme/billing: rename it by hand`: {Projects: map[string]*domain.Project{"billing": {}}},
+		`skill "../x" must be lowercase`:                            {Projects: map[string]*domain.Project{"acme/app": {Skills: []string{"../x"}}}},
+		`agent "a/b" must be lowercase`:                             {Projects: map[string]*domain.Project{"acme/app": {Agents: []string{"a/b"}}}},
+		`hook "Fmt" must be lowercase w`:                            {Projects: map[string]*domain.Project{"acme/app": {Hooks: []string{"Fmt"}}}},
+		`up: skill ".." must be`:                                    {Sources: []domain.Source{{Repo: "acme/up", SHA: sha, Skills: []string{".."}}}},
+		`allowedSettings: "a..b" is not`:                            {AllowedSettings: []string{"a..b"}},
+		`acme/up is in sources twice without a path`:                {Sources: []domain.Source{{Repo: "acme/up", SHA: sha, Skills: []string{"x"}}, {Repo: "Acme/Up", SHA: sha, Skills: []string{"y"}}}},
+		`acme/up is in sources twice with path "skills/eng"`:        {Sources: []domain.Source{{Repo: "acme/up", SHA: sha, Path: "skills/eng", Skills: []string{"x"}}, {Repo: "acme/up", SHA: sha, Path: "skills/eng", Skills: []string{"y"}}}},
+		`acme/up is pinned at two commits`:                          {Sources: []domain.Source{{Repo: "acme/up", SHA: sha, Path: "a", Skills: []string{"x"}}, {Repo: "acme/up", SHA: other, Path: "b", Skills: []string{"y"}}}},
+		`acme/up: sha must be a full`:                               {Sources: []domain.Source{{Repo: "acme/up", SHA: sha, Path: "a", Skills: []string{"x"}}, {Repo: "acme/up", SHA: "abc", Path: "b", Skills: []string{"y"}}}},
+		`"hooks.Stop" is written by nerve`:                          {AllowedSettings: []string{"hooks.Stop"}},
+		`"enabledPlugins" is written by`:                            {AllowedSettings: []string{"enabledPlugins"}},
+		`app: skill "foo" is listed twice`:                          {Projects: map[string]*domain.Project{"acme/app": {Skills: []string{"foo", "foo"}}}},
+		`app: agent "rv" is listed twice`:                           {Projects: map[string]*domain.Project{"acme/app": {Agents: []string{"rv", "rv"}}}},
+		`app: hook "fmt" is listed twice`:                           {Projects: map[string]*domain.Project{"acme/app": {Hooks: []string{"fmt", "fmt"}}}},
+		`plugin "a@b" is listed twice`:                              {Projects: map[string]*domain.Project{"acme/app": {Plugins: []string{"a@b", "a@b"}}}},
+		`user.settings.x: settings cannot hold null`:                {UserSettings: map[string]any{"x": nil}},
+		`projects.acme/app.settings.a.b: settings cannot hold null`: {Projects: map[string]*domain.Project{"acme/app": {Settings: map[string]any{"a": map[string]any{"b": []any{nil}}}}}},
 	} {
 		if err := m.Validate(); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("got %v, want %q", err, want)
@@ -50,8 +52,16 @@ func TestValidateRefusesWhatAManifestCannotHold(t *testing.T) {
 	if err := (domain.Manifest{Sources: []domain.Source{{Repo: "acme/up", SHA: sha, Path: "skills/eng", Skills: []string{"x"}}, {Repo: "acme/up", SHA: sha, Path: "skills/pro", Skills: []string{"y"}}}}).Validate(); err != nil {
 		t.Errorf("a repo at two paths is refused: %v", err)
 	}
-	if err := (domain.Manifest{AllowedSettings: []string{"mcpServers.db.env"}, Hooks: map[string]domain.Hook{"fmt": {Event: "PostToolUse", Command: "x"}}, Projects: map[string]*domain.Project{"app": {}}}).Validate(); err != nil {
+	if err := (domain.Manifest{AllowedSettings: []string{"mcpServers.db.env"}, Hooks: map[string]domain.Hook{"fmt": {Event: "PostToolUse", Command: "x"}}, Projects: map[string]*domain.Project{"acme/app": {}}}).Validate(); err != nil {
 		t.Errorf("a valid manifest is refused: %v", err)
+	}
+}
+
+func TestValidateSaysToRenameAProjectNotNamedAfterARepo(t *testing.T) {
+	err := domain.Manifest{Projects: map[string]*domain.Project{"billing": {}}}.Validate()
+
+	if want := `brain.json: project "billing" must be <owner>/<repo> in lowercase, such as acme/billing: rename it by hand`; err == nil || err.Error() != want {
+		t.Errorf("got %v, want %s", err, want)
 	}
 }
 
@@ -93,7 +103,7 @@ func TestRefusalsLeaveSecretsInAllowedSettingsToTheUser(t *testing.T) {
 	m := domain.Manifest{
 		AllowedSettings: []string{"env"},
 		UserSettings:    map[string]any{"env": map[string]any{"TOKEN": "ghp_abcdefghijklmnopqrstuvwxyz0123"}},
-		Projects: map[string]*domain.Project{"app": {Settings: map[string]any{
+		Projects: map[string]*domain.Project{"acme/app": {Settings: map[string]any{
 			"permissions": map[string]any{"allow": []any{"Bash(curl -u admin:s3cret https://x)", "Read(/home/bob/x)"}},
 		}}},
 	}
@@ -113,14 +123,14 @@ func refusals(m domain.Manifest) string {
 func TestRefusalsRefuseASettingNoListAllows(t *testing.T) {
 	m := domain.Manifest{
 		UserSettings: map[string]any{"model": "opus", "attribution": map[string]any{"commit": ""}, "includeCoAuthoredBy": false, "statusLine": map[string]any{"command": "~/bin/line"}},
-		Projects: map[string]*domain.Project{"app": {Settings: map[string]any{
+		Projects: map[string]*domain.Project{"acme/app": {Settings: map[string]any{
 			"permissions": map[string]any{"allow": []any{"Bash(make)"}, "additionalDirectories": []any{"../lib"}},
 		}}},
 	}
 
 	want := "user.settings.includeCoAuthoredBy: not an allowed setting: run nerve allow add includeCoAuthoredBy, or take it out with nerve setting rm --user includeCoAuthoredBy\n" +
 		"user.settings.statusLine.command: not an allowed setting: run nerve allow add statusLine.command, or take it out with nerve setting rm --user statusLine.command\n" +
-		"projects.app.settings.permissions.additionalDirectories: not an allowed setting: run nerve allow add permissions.additionalDirectories, or take it out with nerve setting rm --project app permissions.additionalDirectories"
+		"projects.acme/app.settings.permissions.additionalDirectories: not an allowed setting: run nerve allow add permissions.additionalDirectories, or take it out with nerve setting rm --project acme/app permissions.additionalDirectories"
 	if got := refusals(m); got != want {
 		t.Errorf("problems are\n%s\nwant\n%s", got, want)
 	}
@@ -169,15 +179,15 @@ func TestListGivesEachItemKindsList(t *testing.T) {
 func TestRefusalsRefuseASettingNerveAllowsHeldAsClaudeCodeRefusesIt(t *testing.T) {
 	m := domain.Manifest{
 		UserSettings: map[string]any{"permissions": map[string]any{"deny": "Cron"}},
-		Projects:     map[string]*domain.Project{"app": {Settings: map[string]any{"permissions": map[string]any{"allow": map[string]any{"x": 1.0}, "defaultMode": "x"}}}},
+		Projects:     map[string]*domain.Project{"acme/app": {Settings: map[string]any{"permissions": map[string]any{"allow": map[string]any{"x": 1.0}, "defaultMode": "x"}}}},
 	}
 
 	got := refusals(m)
 
 	for _, want := range []string{
 		`user.settings.permissions.deny: must be a list of text, such as ["Read"]`,
-		`projects.app.settings.permissions.allow: must be a list of text, such as ["Read"]`,
-		`projects.app.settings.permissions.defaultMode: must be one of`,
+		`projects.acme/app.settings.permissions.allow: must be a list of text, such as ["Read"]`,
+		`projects.acme/app.settings.permissions.defaultMode: must be one of`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("lacks %q:\n%s", want, got)
@@ -186,9 +196,9 @@ func TestRefusalsRefuseASettingNerveAllowsHeldAsClaudeCodeRefusesIt(t *testing.T
 }
 
 func TestRefusalsSayHowToShareASettingNerveWrites(t *testing.T) {
-	m := domain.Manifest{Projects: map[string]*domain.Project{"app": {Settings: map[string]any{"enabledPlugins": map[string]any{"x@y": true}}}}}
+	m := domain.Manifest{Projects: map[string]*domain.Project{"acme/app": {Settings: map[string]any{"enabledPlugins": map[string]any{"x@y": true}}}}}
 
-	if got := refusals(m); !strings.Contains(got, `projects.app.settings.enabledPlugins.x@y: not an allowed setting: share a plugin with nerve plugin add, a hook in hooks`) || strings.Contains(got, "allowedSettings") {
+	if got := refusals(m); !strings.Contains(got, `projects.acme/app.settings.enabledPlugins.x@y: not an allowed setting: share a plugin with nerve plugin add, a hook in hooks`) || strings.Contains(got, "allowedSettings") {
 		t.Errorf("got:\n%s", got)
 	}
 }

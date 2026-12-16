@@ -9,7 +9,7 @@ one command:
   directory.
 - `nerve push` brings this machine to the remote.
 - `nerve project add` lists the checkout around the working directory,
-  then syncs it.
+  as the project [its repo names](brain.md#brainjson), then syncs it.
 - A command that changes `brain.json`, such as `nerve skill add`, keeps
   it in step: see [Push](#push). The skill, agent, hook, plugin and
   setting commands then sync the checkout around the working directory,

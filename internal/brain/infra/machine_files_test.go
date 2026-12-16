@@ -17,7 +17,7 @@ func TestMachineFileRoundTripsWithPathsUnderHome(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := domain.Machine{Brain: e.path("brain"), Checkouts: []domain.Checkout{{Path: e.path("dev/app"), Project: "app"}}}
+	m := domain.Machine{Brain: e.path("brain"), Checkouts: []domain.Checkout{{Path: e.path("dev/app"), Project: "acme/app"}}}
 
 	path, err := files.Create(m)
 	if err != nil {
@@ -29,7 +29,7 @@ func TestMachineFileRoundTripsWithPathsUnderHome(t *testing.T) {
   "checkouts": [
     {
       "path": "~/dev/app",
-      "project": "app"
+      "project": "acme/app"
     }
   ]
 }
@@ -48,14 +48,14 @@ func TestMachineFileKeepsAPathAsItIsWritten(t *testing.T) {
 	e := newTestEnv(t)
 	e.write(e.path("real-work/app/README"), "x")
 	e.link(e.path("work"), e.path("real-work"))
-	e.write(e.config("config.json"), `{"brain": "~/brain", "checkouts": [{"path": "~/work/app", "project": "app"}]}`)
+	e.write(e.config("config.json"), `{"brain": "~/brain", "checkouts": [{"path": "~/work/app", "project": "acme/app"}]}`)
 	files, _ := NewMachineFiles()
 
 	m, err := files.Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	m.Checkouts = append(m.Checkouts, domain.Checkout{Path: e.path("other"), Project: "other"})
+	m.Checkouts = append(m.Checkouts, domain.Checkout{Path: e.path("other"), Project: "acme/other"})
 	if err := files.Save(m); err != nil {
 		t.Fatal(err)
 	}
@@ -68,10 +68,10 @@ func TestMachineFileKeepsAPathAsItIsWritten(t *testing.T) {
 func TestAStateFileNerveCannotReadStopsOnlyItsOwnTree(t *testing.T) {
 	e := newTestEnv(t)
 	files, _ := NewMachineFiles()
-	if err := files.SaveState(domain.TreeState{Path: "/w/other", Project: "other"}); err != nil {
+	if err := files.SaveState(domain.TreeState{Path: "/w/other", Project: "acme/other"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := files.SaveState(domain.TreeState{Path: "/w/app", Project: "app"}); err != nil {
+	if err := files.SaveState(domain.TreeState{Path: "/w/app", Project: "acme/app"}); err != nil {
 		t.Fatal(err)
 	}
 	e.write(files.statePath("/w/app"), "")
@@ -87,11 +87,11 @@ func TestAStateFileNerveCannotReadStopsOnlyItsOwnTree(t *testing.T) {
 func TestAStateFromAnOlderNerveIsReadWithoutTheKeysItNoLongerHas(t *testing.T) {
 	e := newTestEnv(t)
 	files, _ := NewMachineFiles()
-	e.write(files.statePath("/w/app"), `{"path": "/w/app", "project": "app", "settings": {"model": "opus"}, "before": {"model": "sonnet"}}`)
+	e.write(files.statePath("/w/app"), `{"path": "/w/app", "project": "acme/app", "settings": {"model": "opus"}, "before": {"model": "sonnet"}}`)
 
 	st, err := files.State("/w/app")
 
-	if err != nil || st.Project != "app" || st.Settings["model"] != "opus" {
+	if err != nil || st.Project != "acme/app" || st.Settings["model"] != "opus" {
 		t.Errorf("read %+v (%v), want the state without its old before", st, err)
 	}
 	if all, unreadable, err := files.States(); err != nil || unreadable || len(all) != 1 {
@@ -132,7 +132,7 @@ func TestAUserStateNerveCannotReadSaysSo(t *testing.T) {
 func TestStatesReadOnlyFilesNamedLikeAState(t *testing.T) {
 	e := newTestEnv(t)
 	files, _ := NewMachineFiles()
-	if err := files.SaveState(domain.TreeState{Path: "/w/app", Project: "app"}); err != nil {
+	if err := files.SaveState(domain.TreeState{Path: "/w/app", Project: "acme/app"}); err != nil {
 		t.Fatal(err)
 	}
 	e.write(e.config("state/stray.json"), "{}")
@@ -146,7 +146,7 @@ func TestStatesAreReadUnderAConfigFolderNamedLikeAPattern(t *testing.T) {
 	e := newTestEnv(t)
 	t.Setenv("XDG_CONFIG_HOME", e.path("c[1]"))
 	files, _ := NewMachineFiles()
-	if err := files.SaveState(domain.TreeState{Path: "/w/app", Project: "app"}); err != nil {
+	if err := files.SaveState(domain.TreeState{Path: "/w/app", Project: "acme/app"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -181,9 +181,10 @@ func TestMachineFileRefusesWhatItCannotHold(t *testing.T) {
 	for _, c := range []struct{ content, want string }{
 		{`{"brain": "~/b", "config": [{"dir": "~/.claude"}]}`, `unknown key "config"`},
 		{`{"brain": "b"}`, `brain "b" must be absolute`},
-		{`{"brain": "~/b", "checkouts": [{"path": "~/a", "project": "a"}, {"path": "~/a/", "project": "b"}]}`, "is listed twice"},
-		{`{"brain": "~/b", "checkouts": [{"path": "~/a"}]}`, "has no project"},
-		{`{"brain": "~/b", "checkouts": [{"path": "~/a", "project": "A b"}]}`, `project "A b" must be lowercase`},
+		{`{"brain": "~/b", "checkouts": [{"path": "~/a", "project": "acme/a"}, {"path": "~/a/", "project": "acme/b"}]}`, "is listed twice"},
+		{`{"brain": "~/b", "checkouts": [{"path": "~/a"}]}`, `has no project: add "project": "<owner>/<repo>" to it`},
+		{`{"brain": "~/b", "checkouts": [{"path": "~/a", "project": "app"}]}`, `checkout ~/a: project "app" must be <owner>/<repo> in lowercase, such as acme/billing: rename it by hand, here and in brain.json`},
+		{`{"brain": "~/b", "checkouts": [{"path": "~/a", "project": "A b"}]}`, `project "A b" must be <owner>/<repo> in lowercase`},
 		{`["~/b"]`, "must hold a JSON object"},
 		{`{"brain": "~/b"`, "unexpected end of JSON input"},
 	} {
@@ -203,12 +204,12 @@ func TestStateStaysOnTheMachine(t *testing.T) {
 		t.Fatalf("a new tree's state is %+v (%v)", st, err)
 	}
 	link := domain.Link{Kind: "skill", Name: "x", Target: "/brain/skills/x"}
-	st.Project, st.Repo, st.Commit, st.Links[".claude/skills/x"] = "app", "/w/app/.git", "abc", link
+	st.Project, st.Repo, st.Commit, st.Links[".claude/skills/x"] = "acme/app", "/w/app/.git", "abc", link
 	st.Settings = map[string]any{"cleanupPeriodDays": int64(30)}
 	if err := files.SaveState(st); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := files.State("/w/app"); got.Project != "app" || got.Repo != "/w/app/.git" || got.Links[".claude/skills/x"] != link || !reflect.DeepEqual(got.Settings, st.Settings) {
+	if got, _ := files.State("/w/app"); got.Project != "acme/app" || got.Repo != "/w/app/.git" || got.Links[".claude/skills/x"] != link || !reflect.DeepEqual(got.Settings, st.Settings) {
 		t.Errorf("read back %+v", got)
 	}
 	if all, _, _ := files.States(); len(all) != 1 || all[0].Path != "/w/app" {

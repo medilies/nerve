@@ -6,7 +6,7 @@ exec git clone -q . ../up
 cd ../up
 exec git commit -q --allow-empty -m ahead
 cd ../proj
-exec git remote add origin ../up
+exec git remote set-url origin ../up
 exec git fetch -q origin
 exec git branch -q -u origin/main
 

@@ -12,28 +12,28 @@ import (
 
 func TestStatusEndsAWaitingCheckoutWithTheSyncThatResolvesIt(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	r := &recorder{}
 
 	e.must(r, e.app.Status(target("/w/app"), r))
 
-	contains(t, r, "checkout /w/app (app): never synced; 2 changes wait: nerve sync --here")
+	contains(t, r, "checkout /w/app (acme/app): never synced; 2 changes wait: nerve sync --here")
 }
 
 func TestStatusOfAnotherProjectsCheckoutEndsWithAFullSync(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
-	e.listed("other", "/w/other")
+	e.listed("acme/app", "/w/app")
+	e.listed("acme/other", "/w/other")
 	r := &recorder{}
 
-	e.must(r, e.app.Status(app.ProjectRef{Dir: "/w/app", Project: "other"}, r))
+	e.must(r, e.app.Status(app.ProjectRef{Dir: "/w/app", Project: "acme/other"}, r))
 
-	contains(t, r, "checkout /w/other (other): never synced; 2 changes wait: nerve sync")
+	contains(t, r, "checkout /w/other (acme/other): never synced; 2 changes wait: nerve sync")
 }
 
 func TestStatusEndsABrainWithWorkNotPushedWithPush(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.brain.state = "1 commit not pushed"
 	r := &recorder{}
 
@@ -45,7 +45,7 @@ func TestStatusEndsABrainWithWorkNotPushedWithPush(t *testing.T) {
 func TestStatusDoesNotListWhatIsLinkedAsItShouldBe(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("go-stack")
-	e.listed("app", "/w/app").Skills = []string{"go-stack"}
+	e.listed("acme/app", "/w/app").Skills = []string{"go-stack"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	r := &recorder{}
 
@@ -74,7 +74,7 @@ func TestDriftEndsWithTheCommandsThatKeepOrDropIt(t *testing.T) {
 			`keep it with nerve setting set -- model -x, or`},
 	} {
 		e := newEnv(t)
-		e.listed("app", "/w/app").Settings = map[string]any{"model": "opus", "permissions": map[string]any{"allow": []any{"Read"}}}
+		e.listed("acme/app", "/w/app").Settings = map[string]any{"model": "opus", "permissions": map[string]any{"allow": []any{"Read"}}}
 		e.must(e.sync("/w/app", app.SyncOptions{}))
 		c.drift(e.trees.settings["/w/app/.claude/settings.local.json"])
 		r := &recorder{}
@@ -89,7 +89,7 @@ func TestDriftEndsWithTheCommandsThatKeepOrDropIt(t *testing.T) {
 
 func TestDriftOfARemovedKeyIsKeptByRemovingItFromTheProject(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
+	e.listed("acme/app", "/w/app").Settings = map[string]any{"model": "opus"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	delete(e.settings("/w/app"), "model")
 	r := &recorder{}
@@ -101,20 +101,20 @@ func TestDriftOfARemovedKeyIsKeptByRemovingItFromTheProject(t *testing.T) {
 
 func TestDriftInAnotherCheckoutNamesItsProject(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
-	e.listed("other", "/w/other").Settings = map[string]any{"model": "opus"}
+	e.listed("acme/app", "/w/app")
+	e.listed("acme/other", "/w/other").Settings = map[string]any{"model": "opus"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	e.settings("/w/other")["model"] = "sonnet"
 	r := &recorder{}
 
-	e.must(r, e.app.Status(app.ProjectRef{Dir: "/w/app", Project: "other"}, r))
+	e.must(r, e.app.Status(app.ProjectRef{Dir: "/w/app", Project: "acme/other"}, r))
 
-	contains(t, r, "keep it with nerve setting set --project other model sonnet, or drop all its drift by running nerve sync --here in it")
+	contains(t, r, "keep it with nerve setting set --project acme/other model sonnet, or drop all its drift by running nerve sync --here in it")
 }
 
 func TestDriftOfWhatNerveWritesForAPluginOffersTheDropOnly(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app").Plugins = []string{"x@y"}
+	e.listed("acme/app", "/w/app").Plugins = []string{"x@y"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	e.settings("/w/app")["enabledPlugins"] = map[string]any{"x@y": false}
 	r := &recorder{}
@@ -135,7 +135,7 @@ func TestStatusOffersAPushOnlyForWorkNotPushed(t *testing.T) {
 		"cannot count the commits not pushed: oops": false,
 	} {
 		e := newEnv(t)
-		e.listed("app", "/w/app")
+		e.listed("acme/app", "/w/app")
 		e.brain.state = state
 		r := &recorder{}
 
@@ -149,15 +149,15 @@ func TestStatusOffersAPushOnlyForWorkNotPushed(t *testing.T) {
 
 func TestStatusSaysACheckoutIsInStepWhenNothingWaits(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
-	e.listed("other", "/w/other")
+	e.listed("acme/app", "/w/app")
+	e.listed("acme/other", "/w/other")
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	e.brain.head = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb" // a push for another project
 	r := &recorder{}
 
 	e.must(r, e.app.Status(target("/w/app"), r))
 
-	contains(t, r, "checkout /w/app (app): synced at aaaaaaa, in step with the Brain")
+	contains(t, r, "checkout /w/app (acme/app): synced at aaaaaaa, in step with the Brain")
 	if strings.Contains(r.String(), "behind") {
 		t.Errorf("a checkout with nothing waiting is behind:\n%s", r)
 	}
@@ -165,7 +165,7 @@ func TestStatusSaysACheckoutIsInStepWhenNothingWaits(t *testing.T) {
 
 func TestStatusSaysACheckoutIsBehindWhenChangesWait(t *testing.T) {
 	e := newEnv(t)
-	p := e.listed("app", "/w/app")
+	p := e.listed("acme/app", "/w/app")
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	p.Settings = map[string]any{"model": "opus"}
 	e.brain.head = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -173,7 +173,7 @@ func TestStatusSaysACheckoutIsBehindWhenChangesWait(t *testing.T) {
 
 	e.must(r, e.app.Status(target("/w/app"), r))
 
-	contains(t, r, "checkout /w/app (app): synced at aaaaaaa, behind the Brain at bbbbbbb; 1 change waits: nerve sync --here")
+	contains(t, r, "checkout /w/app (acme/app): synced at aaaaaaa, behind the Brain at bbbbbbb; 1 change waits: nerve sync --here")
 }
 
 func TestChangedSkillNamesItsFolderAtTheTip(t *testing.T) {

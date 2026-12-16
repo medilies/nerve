@@ -1,0 +1,39 @@
+# A project is named after its repo: project add reads the owner and repo
+# from the origin remote, so a second clone in any folder joins the same
+# project. A repo without one asks for a name, as does one whose remote
+# is a path here or holds more than an owner and a repo, and a name that
+# is not <owner>/<repo> is refused.
+
+exec nerve init brain
+cd proj
+exec git remote set-url origin git@github.com:Acme/Billing.git
+exec nerve project add
+stdout '^project  acme/billing: added to brain.json$'
+grep '"acme/billing": \{\}' $HOME/brain/brain.json
+! grep github.com $HOME/brain/brain.json
+
+exec git init -q -b main $HOME/elsewhere
+cd $HOME/elsewhere
+exec git remote add origin https://github.com/acme/billing
+exec nerve project add
+stdout '^project  acme/billing: already in the Brain: this checkout joins it$'
+stdout '^checkout .*/elsewhere \(acme/billing\): listed$'
+
+exec git init -q -b main $HOME/alone
+cd $HOME/alone
+! exec nerve project add
+stderr '^error: .*/alone has no origin remote to name its project after: name it, as in nerve project add <owner>/<repo>$'
+! exec nerve project add alone
+stderr '^error: project "alone" must be <owner>/<repo> in lowercase, such as acme/billing$'
+exec nerve project add me/alone
+stdout '^project  me/alone: added to brain.json$'
+
+exec git init -q -b main $HOME/local
+cd $HOME/local
+exec git remote add origin $HOME/brain.git
+! exec nerve project add
+stderr '^error: the origin remote of .*/local names no <owner>/<repo>: name the project, as in nerve project add <owner>/<repo>$'
+exec git remote set-url origin https://gitlab.com/group/team/billing.git
+! exec nerve project add
+stderr '^error: the origin remote of .*/local names no <owner>/<repo>: '
+! exists .claude

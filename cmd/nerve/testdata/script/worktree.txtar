@@ -3,13 +3,13 @@
 
 exec nerve init brain
 cd proj
-exec nerve project add app
+exec nerve project add acme/app
 exec git worktree add -q -b feature ../proj-feature
 cd ../proj-feature
 
 ! exec nerve skill add go-stack
 stderr 'is not a listed checkout'
-exec nerve project add app
+exec nerve project add acme/app
 stdout 'listed'
 exec nerve skill add go-stack
 exec nerve sync --here

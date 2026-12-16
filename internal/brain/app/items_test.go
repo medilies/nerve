@@ -19,7 +19,7 @@ func appSyncAll() app.SyncOptions { return app.SyncOptions{} }
 
 func TestAddItemAddsWhatTheBrainOffers(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.ownSkill("go-stack")
 	e.brain.agents["reviewer"] = true
 	e.brain.m.Hooks = map[string]domain.Hook{"fmt": {Event: "PostToolUse", Command: "x"}}
@@ -31,16 +31,16 @@ func TestAddItemAddsWhatTheBrainOffers(t *testing.T) {
 	}
 	e.must(r, e.app.AddItem(target("/w/app"), "skill", []string{"go-stack"}, r))
 
-	p := e.project("app")
+	p := e.project("acme/app")
 	if !reflect.DeepEqual(p.Skills, []string{"go-stack", "grilling"}) || len(p.Agents)+len(p.Hooks)+len(p.Plugins) != 3 {
 		t.Errorf("project is %+v", p)
 	}
-	contains(t, r, "added    skill go-stack to project app", "skill go-stack already in project app")
+	contains(t, r, "added    skill go-stack to project acme/app", "skill go-stack already in project acme/app")
 }
 
 func TestAddItemRefusesWhatTheBrainDoesNotOffer(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.brain.agents["Reviewer"] = true // agents/Reviewer.md
 	e.ownSkill("foo/")                // skills/foo/, as a trailing slash finds it
 	e.ownSkill("grill")
@@ -72,9 +72,9 @@ func TestAddItemRefusesWhatTheBrainDoesNotOffer(t *testing.T) {
 
 func TestRemoveItemFromTheProjectOrEveryProject(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app").Skills = []string{"go-stack", "tdd"}
-	e.listed("other", "/w/other").Skills = []string{"go-stack"}
-	e.brain.m.Projects["quiet"] = &domain.Project{}
+	e.listed("acme/app", "/w/app").Skills = []string{"go-stack", "tdd"}
+	e.listed("acme/other", "/w/other").Skills = []string{"go-stack"}
+	e.brain.m.Projects["acme/quiet"] = &domain.Project{}
 	e.ownSkill("go-stack")
 	e.ownSkill("tdd")
 	r := &recorder{}
@@ -82,13 +82,13 @@ func TestRemoveItemFromTheProjectOrEveryProject(t *testing.T) {
 	e.must(r, e.app.RemoveItem(target("/w/app"), "skill", []string{"tdd"}, false, r))
 	e.must(r, e.app.RemoveItem(target("/w"), "skill", []string{"go-stack"}, true, r))
 
-	for _, name := range []string{"app", "other"} {
+	for _, name := range []string{"acme/app", "acme/other"} {
 		if len(e.project(name).Skills) > 0 {
 			t.Errorf("%s keeps %v", name, e.project(name).Skills)
 		}
 	}
-	contains(t, r, "dropped  skill go-stack from project app", "dropped  skill go-stack from project other")
-	if err := e.app.RemoveItem(target("/w/app"), "skill", []string{"tdd"}, false, &recorder{}); err == nil || err.Error() != "project app has no skill tdd" {
+	contains(t, r, "dropped  skill go-stack from project acme/app", "dropped  skill go-stack from project acme/other")
+	if err := e.app.RemoveItem(target("/w/app"), "skill", []string{"tdd"}, false, &recorder{}); err == nil || err.Error() != "project acme/app has no skill tdd" {
 		t.Errorf("got %v", err)
 	}
 	if err := e.app.RemoveItem(target("/w"), "skill", []string{"tdd"}, true, &recorder{}); err == nil || err.Error() != "no project has skill tdd" {
@@ -98,7 +98,7 @@ func TestRemoveItemFromTheProjectOrEveryProject(t *testing.T) {
 
 func TestRemoveItemWhoseBrainSaveFailsReportsNothingDropped(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app").Skills = []string{"go-stack"}
+	e.listed("acme/app", "/w/app").Skills = []string{"go-stack"}
 	e.brain.failSaves = 1
 	r := &recorder{}
 
@@ -151,7 +151,7 @@ func TestUpdateShowsEachSkillsChangesThenMovesThePin(t *testing.T) {
 
 func TestUpdateDryRunShowsTheChangesAndMovesNothing(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.brain.m.Sources = []domain.Source{{Repo: "acme/up", SHA: pinA, Skills: []string{"grilling"}}}
 	e.sources.tips["acme/up"] = pinB
 	e.sources.skills["acme/up@"+pinB+"/grilling"] = domain.Skill{}
@@ -312,9 +312,9 @@ func TestUpdateLeavesEveryEntryOfARepoWhenOneCannotMove(t *testing.T) {
 
 func TestAddItemToACheckoutWhoseProjectLeftTheBrainSaysWhatToDo(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.ownSkill("go-stack")
-	delete(e.brain.m.Projects, "app")
+	delete(e.brain.m.Projects, "acme/app")
 
 	err := e.app.AddItem(target("/w/app"), "skill", []string{"go-stack"}, &recorder{})
 
@@ -325,14 +325,14 @@ func TestAddItemToACheckoutWhoseProjectLeftTheBrainSaysWhatToDo(t *testing.T) {
 
 func TestAddItemSaysAnItemIsListedBeforeAnythingElse(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app").Skills = []string{"mine"}
+	e.listed("acme/app", "/w/app").Skills = []string{"mine"}
 	e.ownSkill("mine")
 	e.brain.notPushed = map[string]bool{"skills/mine": true} // edited here since
 	r := &recorder{}
 
 	e.must(r, e.app.AddItem(target("/w/app"), "skill", []string{"mine"}, r))
 
-	contains(t, r, "skill mine already in project app")
+	contains(t, r, "skill mine already in project acme/app")
 }
 
 func TestPushSaysHowManyProblemsAsPeopleDo(t *testing.T) {

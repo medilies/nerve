@@ -2,7 +2,7 @@
 
 exec nerve init brain
 cd proj
-exec nerve project add app
+exec nerve project add acme/app
 
 exec nerve setting set outputStyle -- --force
 

@@ -125,7 +125,7 @@ func (a App) state(dir string, r Reporter) (domain.TreeState, error) {
 type notListed struct{ top string }
 
 func (e notListed) Error() string {
-	return e.top + " is not a listed checkout: run nerve project add <name> in it"
+	return e.top + " is not a listed checkout: run nerve project add in it"
 }
 
 // project returns the project ref names.

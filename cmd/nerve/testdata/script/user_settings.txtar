@@ -17,7 +17,7 @@ stdout '^user     .*/\.claude/settings\.json: 1 change waits: nerve sync$'
 stdout '^drift    .*/\.claude/settings\.json: model is "sonnet" here, "opus" in the Brain: keep it with nerve setting set --user model sonnet, or drop all its drift with nerve sync$'
 
 cd proj
-exec nerve project add app
+exec nerve project add acme/app
 exec nerve status --hook
 stdout '"systemMessage":"nerve: user     .*settings\.json: 1 change waits: nerve sync'
 exec nerve sync --here
@@ -50,5 +50,5 @@ stderr 'settings\.json is a link, so nerve would write elsewhere: make it a plai
 exec nerve setting set model haiku
 ! exec nerve sync
 stdout '^problem  .*/\.claude/settings\.json is a link, so nerve would write elsewhere: make it a plain file$'
-stdout 'app is up to date'
+stdout 'acme/app is up to date'
 stderr 'the user settings did not sync'

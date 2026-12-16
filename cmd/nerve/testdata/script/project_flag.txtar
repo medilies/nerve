@@ -2,14 +2,14 @@
 
 exec nerve init brain
 cd proj
-exec nerve project add app
+exec nerve project add acme/app
 cd $HOME
 
-exec nerve skill add go-stack --project app
-exec nerve setting set model opus --project=app
+exec nerve skill add go-stack --project acme/app
+exec nerve setting set model opus --project=acme/app
 
-exec nerve status --project app
-stdout '^project  app: 1 skill, 1 setting$'
+exec nerve status --project acme/app
+stdout '^project  acme/app: 1 skill, 1 setting$'
 
 -- brain/skills/go-stack/SKILL.md --
 ---

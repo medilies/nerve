@@ -125,11 +125,11 @@ func TestAllowRmRefusesAKeyNotListed(t *testing.T) {
 func TestAllowRmRefusesAKeyAProjectsSettingsHold(t *testing.T) {
 	e := newEnv(t)
 	e.brain.m.AllowedSettings = []string{"statusLine"}
-	e.listed("app", "/w/app").Settings = map[string]any{"statusLine": map[string]any{"command": "x"}}
+	e.listed("acme/app", "/w/app").Settings = map[string]any{"statusLine": map[string]any{"command": "x"}}
 
 	err := e.app.RemoveAllowedSettings([]string{"statusLine"}, &recorder{})
 
-	if want := "projects.app.settings.statusLine.command holds it: nerve setting rm --project app statusLine.command first"; err == nil || err.Error() != want {
+	if want := "projects.acme/app.settings.statusLine.command holds it: nerve setting rm --project acme/app statusLine.command first"; err == nil || err.Error() != want {
 		t.Errorf("got %v, want %q", err, want)
 	}
 }

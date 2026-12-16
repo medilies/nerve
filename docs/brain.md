@@ -38,7 +38,7 @@ reasoning is in [ADR 0005](adr/0005-projects-opt-in.md),
     "settings": {"syncClaudeAiSkills": false}
   },
   "projects": {
-    "billing": {
+    "acme/billing": {
       "skills": ["go-stack", "grilling"],
       "agents": ["reviewer"],
       "hooks": ["go-fmt"],
@@ -54,8 +54,8 @@ reasoning is in [ADR 0005](adr/0005-projects-opt-in.md),
   See [Allowed settings](#allowed-settings).
 - **`sources`** lists third-party repos on GitHub, each at a full commit,
   and the skills used from it. A link in a source arrives as a plain
-  file holding its target. Skill, agent, hook and project names are
-  lowercase words of letters and digits, joined by hyphens.
+  file holding its target. Skill, agent and hook names are lowercase
+  words of letters and digits, joined by hyphens.
   - A skill is the whole repo when its root `SKILL.md` names it, else
     the folder `skills/<name>/` or `<name>/` holding a `SKILL.md`, in
     one of them only.
@@ -84,8 +84,17 @@ reasoning is in [ADR 0005](adr/0005-projects-opt-in.md),
     `permissions.allow` combine.
   - A tool denied there is denied in every project: a project cannot
     allow it again.
-- **`projects`** lists what each project gets, each item once, under a
-  name you choose, never a path or a remote.
+- **`projects`** lists what each project gets, each item once, under the
+  name of its repo: `<owner>/<repo>`, in lowercase.
+  - `nerve project add` reads it from the checkout's `origin` remote:
+    `git@github.com:acme/billing.git` names `acme/billing`. The rest of
+    the remote, such as its host, never enters the Brain.
+  - A repo takes the name you give, as in
+    `nerve project add acme/billing`, when it has no `origin`, or when
+    its `origin` is a path on this machine or holds more than an owner
+    and a repo, such as `group/team/billing`.
+  - Every clone of a repo, in any folder and on any machine, is the same
+    project.
 
 Settings are written as in Claude Code's `settings.json`, and nerve
 keeps each value as it is. nerve rewrites `brain.json` in this layout
@@ -133,7 +142,8 @@ personal setting.
 
 What an allowed setting holds is yours to judge: nerve does not look for
 secrets in it. A Brain may be public, so keep secrets, home paths and
-anything identifying in the checkout's settings file.
+anything identifying in the checkout's settings file. A public Brain
+shows the name of each repo it lists as a project.
 
 ## This machine
 
@@ -156,7 +166,7 @@ checkout. nerve rewrites the file when it changes it.
   "checkouts": [
     {
       "path": "~/dev/billing",
-      "project": "billing"
+      "project": "acme/billing"
     }
   ]
 }

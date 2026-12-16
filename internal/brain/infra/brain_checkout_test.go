@@ -61,7 +61,7 @@ func TestManifestRoundTripsAsAPersonWouldWriteIt(t *testing.T) {
     }
   },
   "projects": {
-    "app": {
+    "acme/app": {
       "skills": [
         "grilling"
       ],
@@ -78,7 +78,7 @@ func TestManifestRoundTripsAsAPersonWouldWriteIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m.UserSettings["cleanupPeriodDays"] != int64(30) || m.Projects["app"].Settings["model"] != "opus" || m.Hooks["fmt"].Event != "PostToolUse" || !slices.Equal(m.AllowedSettings, []string{"statusLine"}) {
+	if m.UserSettings["cleanupPeriodDays"] != int64(30) || m.Projects["acme/app"].Settings["model"] != "opus" || m.Hooks["fmt"].Event != "PostToolUse" || !slices.Equal(m.AllowedSettings, []string{"statusLine"}) {
 		t.Errorf("loaded %+v", m)
 	}
 	if err := brain.Save(m); err != nil {
@@ -97,16 +97,16 @@ func TestLoadRefusesUnknownKeysAndInvalidValues(t *testing.T) {
 	e := newTestEnv(t)
 	brain := NewBrainCheckout(e.path("brain"))
 	for content, want := range map[string]string{
-		`{"profiles": []}`:                                   `brain.json: unknown key "profiles"`,
-		`{"projects": {"app": {"skill": ["x"]}}}`:            `brain.json: unknown key "skill"`,
-		`{"projects": {"app": {"surface": "claude.ai"}}}`:    `brain.json: unknown key "surface"`,
-		`{"source": []}`:                                     `brain.json: unknown key "source"`,
-		`{"projects": {"app": {"skills": "x"}}}`:             `brain.json: "skills" cannot be a string`,
-		`["x"]`:                                              "brain.json: must hold a JSON object",
-		`{"projects": {}`:                                    "brain.json: unexpected end of JSON input",
-		`{"user": {"settings": {"x": null}}}`:                "brain.json: user.settings.x: settings cannot hold null",
-		`{"common": {"settings": {"model": "opus"}}}`:        `brain.json: unknown key "common": move its settings to "user": {"settings": {...}}, or to the projects that need them`,
-		`{"projects": {"app": {"settings": {"a": [null]}}}}`: "brain.json: projects.app.settings.a: settings cannot hold null",
+		`{"profiles": []}`: `brain.json: unknown key "profiles"`,
+		`{"projects": {"acme/app": {"skill": ["x"]}}}`:         `brain.json: unknown key "skill"`,
+		`{"projects": {"acme/app": {"surface": "claude.ai"}}}`: `brain.json: unknown key "surface"`,
+		`{"source": []}`: `brain.json: unknown key "source"`,
+		`{"projects": {"acme/app": {"skills": "x"}}}`: `brain.json: "skills" cannot be a string`,
+		`["x"]`:                               "brain.json: must hold a JSON object",
+		`{"projects": {}`:                     "brain.json: unexpected end of JSON input",
+		`{"user": {"settings": {"x": null}}}`: "brain.json: user.settings.x: settings cannot hold null",
+		`{"common": {"settings": {"model": "opus"}}}`:             `brain.json: unknown key "common": move its settings to "user": {"settings": {...}}, or to the projects that need them`,
+		`{"projects": {"acme/app": {"settings": {"a": [null]}}}}`: "brain.json: projects.acme/app.settings.a: settings cannot hold null",
 	} {
 		e.write(e.path("brain/brain.json"), content)
 		if _, err := brain.Load(); err == nil || !strings.Contains(err.Error(), want) {
@@ -118,7 +118,7 @@ func TestLoadRefusesUnknownKeysAndInvalidValues(t *testing.T) {
 func TestBrainCheckoutNamesTheMoveOnlyForTheTopLevelCommon(t *testing.T) {
 	e := newTestEnv(t)
 	brain := NewBrainCheckout(e.path("brain"))
-	e.write(e.path("brain/brain.json"), `{"projects": {"app": {"common": {}}}}`)
+	e.write(e.path("brain/brain.json"), `{"projects": {"acme/app": {"common": {}}}}`)
 
 	if _, err := brain.Load(); err == nil || err.Error() != `brain.json: unknown key "common"` {
 		t.Errorf("got %v, want the key refused without the move", err)
@@ -329,12 +329,12 @@ func TestAgentsAreReadFromABrainWhosePathLooksLikeAPattern(t *testing.T) {
 
 func TestSaveRefusesWhatLoadWould(t *testing.T) {
 	e := newTestEnv(t)
-	e.write(e.path("brain/brain.json"), "{\"projects\": {\"app\": {}}}\n")
-	m := domain.Manifest{Projects: map[string]*domain.Project{"app": {Agents: []string{"Reviewer"}}}}
+	e.write(e.path("brain/brain.json"), "{\"projects\": {\"acme/app\": {}}}\n")
+	m := domain.Manifest{Projects: map[string]*domain.Project{"acme/app": {Agents: []string{"Reviewer"}}}}
 
 	err := NewBrainCheckout(e.path("brain")).Save(m)
 
-	if err == nil || !strings.Contains(err.Error(), `agent "Reviewer" must be lowercase words joined by hyphens`) || e.read(e.path("brain/brain.json")) != "{\"projects\": {\"app\": {}}}\n" {
+	if err == nil || !strings.Contains(err.Error(), `agent "Reviewer" must be lowercase words joined by hyphens`) || e.read(e.path("brain/brain.json")) != "{\"projects\": {\"acme/app\": {}}}\n" {
 		t.Errorf("got %v, brain.json:\n%s", err, e.read(e.path("brain/brain.json")))
 	}
 }
@@ -439,20 +439,20 @@ func TestSettingsRoundTripTheManifestWithAWholeNumberBeyondInt64(t *testing.T) {
 
 func TestSaveRefusesNullInSettings(t *testing.T) {
 	e := newTestEnv(t)
-	m := domain.Manifest{Projects: map[string]*domain.Project{"app": {Settings: map[string]any{"a": map[string]any{"b": nil}}}}}
+	m := domain.Manifest{Projects: map[string]*domain.Project{"acme/app": {Settings: map[string]any{"a": map[string]any{"b": nil}}}}}
 
-	if err := NewBrainCheckout(e.path("brain")).Save(m); err == nil || !strings.Contains(err.Error(), "projects.app.settings.a.b: settings cannot hold null") {
+	if err := NewBrainCheckout(e.path("brain")).Save(m); err == nil || !strings.Contains(err.Error(), "projects.acme/app.settings.a.b: settings cannot hold null") {
 		t.Errorf("got %v, want the key named", err)
 	}
 }
 
 func TestSaveNamesASettingThatHoldsNull(t *testing.T) {
 	e := newTestEnv(t)
-	m := domain.Manifest{Projects: map[string]*domain.Project{"app": {Settings: map[string]any{"a": []any{nil, 1}}}}}
+	m := domain.Manifest{Projects: map[string]*domain.Project{"acme/app": {Settings: map[string]any{"a": []any{nil, 1}}}}}
 
 	err := NewBrainCheckout(e.path("brain")).Save(m)
 
-	if err == nil || !strings.Contains(err.Error(), "projects.app.settings.a: settings cannot hold null") {
+	if err == nil || !strings.Contains(err.Error(), "projects.acme/app.settings.a: settings cannot hold null") {
 		t.Errorf("got %v", err)
 	}
 }
@@ -462,8 +462,8 @@ func TestBrainSyncDropsLocalCommitsAndChangesAndSaysSo(t *testing.T) {
 	head := e.published()
 	e.write(e.path("brain/skills/x/SKILL.md"), "x")
 	e.commit(e.path("brain"))
-	e.write(e.path("brain/brain.json"), "{\"projects\": {\"app\": {}}}\n") // a tracked file, edited
-	e.write(e.path("brain/skills/new/SKILL.md"), "new")                    // untracked, left
+	e.write(e.path("brain/brain.json"), "{\"projects\": {\"acme/app\": {}}}\n") // a tracked file, edited
+	e.write(e.path("brain/skills/new/SKILL.md"), "new")                         // untracked, left
 	var r events
 
 	if err := NewBrainCheckout(e.path("brain")).Sync(true, &r); err != nil {
@@ -625,7 +625,7 @@ func TestRefreshBringsTheRemotesCommits(t *testing.T) {
 func TestRefreshOffersAPushThatTakesTheRemotesCommitsFirst(t *testing.T) {
 	e := newTestEnv(t)
 	e.published() // the remote has a commit this Brain lacks
-	e.write(e.path("brain/brain.json"), "{\"projects\": {\"app\": {}}}\n")
+	e.write(e.path("brain/brain.json"), "{\"projects\": {\"acme/app\": {}}}\n")
 
 	err := NewBrainCheckout(e.path("brain")).Refresh(&events{})
 
@@ -653,7 +653,7 @@ func TestRefreshRefusesWhatItWouldDrop(t *testing.T) {
 	for want, setup := range map[string]func(e *testEnv){
 		"brain.json in the Brain at " + "{brain}" + " has changes not pushed.\nRun one of these, then this command again:\n  nerve push                    commit every change in the Brain, and push it\n  nerve sync -f                 drop the Brain's changes and commits not pushed": func(e *testEnv) {
 			e.git(e.path("brain"), "pull", "-q", "--ff-only")
-			e.write(e.path("brain/brain.json"), "{\"projects\": {\"app\": {}}}\n")
+			e.write(e.path("brain/brain.json"), "{\"projects\": {\"acme/app\": {}}}\n")
 		},
 		"its remote lacks.\nRun one of these, then this command again:\n  nerve push                    commit every change in the Brain, and push it\n  nerve sync -f                 drop the Brain's changes and commits not pushed": func(e *testEnv) {
 			e.git(e.path("brain"), "pull", "-q", "--ff-only")
@@ -704,13 +704,13 @@ func TestPushManifestCommitsBrainTomlAloneAndPushesIt(t *testing.T) {
 	e.published()
 	b := NewBrainCheckout(e.path("brain"))
 	e.must(b.Refresh(&events{}))
-	e.write(e.path("brain/brain.json"), "{\"projects\": {\"app\": {}}}\n")
+	e.write(e.path("brain/brain.json"), "{\"projects\": {\"acme/app\": {}}}\n")
 	e.write(e.path("brain/skills/x/SKILL.md"), "x") // untracked: not part of it
 	e.write(e.path("brain/README"), "edited")       // a new file, staged: not part of it
 	e.git(e.path("brain"), "add", "README")
 	var r events
 
-	if err := b.PushManifest("nerve: add project app", &r); err != nil {
+	if err := b.PushManifest("nerve: add project acme/app", &r); err != nil {
 		t.Fatal(err)
 	}
 
@@ -718,10 +718,10 @@ func TestPushManifestCommitsBrainTomlAloneAndPushesIt(t *testing.T) {
 	if got := e.git(e.path("brain.git"), "rev-parse", "main"); got != head {
 		t.Errorf("remote is at %s, want %s", got, head)
 	}
-	if got := e.git(e.path("brain"), "show", "--name-only", "--format=%s", "HEAD"); got != "nerve: add project app\n\nbrain.json" {
+	if got := e.git(e.path("brain"), "show", "--name-only", "--format=%s", "HEAD"); got != "nerve: add project acme/app\n\nbrain.json" {
 		t.Errorf("commit is %q", got)
 	}
-	if r.String() != "pushed   the Brain at "+head[:7]+": nerve: add project app" {
+	if r.String() != "pushed   the Brain at "+head[:7]+": nerve: add project acme/app" {
 		t.Errorf("events: %s", r)
 	}
 }
@@ -737,11 +737,11 @@ func TestPushManifestThatCannotPushLeavesBrainTomlAsTheRemoteHoldsIt(t *testing.
 	e.write(e.path("other/z"), "z") // the remote moves on meanwhile
 	e.commit(e.path("other"))
 	e.git(e.path("other"), "push", "-q")
-	e.write(e.path("brain/brain.json"), "{\"projects\": {\"app\": {}}}\n")
+	e.write(e.path("brain/brain.json"), "{\"projects\": {\"acme/app\": {}}}\n")
 	e.write(e.path("brain/skills/x/SKILL.md"), "mine") // the user's work, kept
 	e.git(e.path("brain"), "add", "skills/x/SKILL.md")
 
-	if err := b.PushManifest("nerve: add project app", &events{}); !errors.Is(err, app.ErrRemoteMoved) {
+	if err := b.PushManifest("nerve: add project acme/app", &events{}); !errors.Is(err, app.ErrRemoteMoved) {
 		t.Errorf("got %v", err)
 	}
 
@@ -826,7 +826,7 @@ func TestOnRemoteSaysWhetherTheRemoteHoldsAPathAsTheBrainDoes(t *testing.T) {
 	if !b.OnRemote("brain.json") || b.OnRemote("skills/new") {
 		t.Errorf("brain.json on the remote: %v; an untracked skill: %v", b.OnRemote("brain.json"), b.OnRemote("skills/new"))
 	}
-	e.write(e.path("brain/brain.json"), "{\"projects\": {\"app\": {}}}\n")
+	e.write(e.path("brain/brain.json"), "{\"projects\": {\"acme/app\": {}}}\n")
 	if b.OnRemote("brain.json") {
 		t.Errorf("a changed file is on the remote as the Brain holds it")
 	}
@@ -835,7 +835,7 @@ func TestOnRemoteSaysWhetherTheRemoteHoldsAPathAsTheBrainDoes(t *testing.T) {
 func TestBrainSyncRefusesToDropWhatWasNotPushedUnlessForced(t *testing.T) {
 	e := newTestEnv(t)
 	head := e.published()
-	e.write(e.path("brain/brain.json"), "{\"projects\": {\"app\": {}}}\n")
+	e.write(e.path("brain/brain.json"), "{\"projects\": {\"acme/app\": {}}}\n")
 	before := e.git(e.path("brain"), "rev-parse", "HEAD")
 	var r events
 
@@ -844,7 +844,7 @@ func TestBrainSyncRefusesToDropWhatWasNotPushedUnlessForced(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "would drop changes to 1 file (brain.json)") || !strings.Contains(err.Error(), "nerve push sends them, nerve sync -f drops them") {
 		t.Errorf("got %v", err)
 	}
-	if e.git(e.path("brain"), "rev-parse", "HEAD") != before || e.read(e.path("brain/brain.json")) != "{\"projects\": {\"app\": {}}}\n" {
+	if e.git(e.path("brain"), "rev-parse", "HEAD") != before || e.read(e.path("brain/brain.json")) != "{\"projects\": {\"acme/app\": {}}}\n" {
 		t.Errorf("the Brain changed")
 	}
 	e.must(NewBrainCheckout(e.path("brain")).Sync(true, &events{}))
@@ -882,9 +882,9 @@ func TestPushManifestThatCannotPushKeepsWhatTheUserStaged(t *testing.T) {
 	e.git(e.path("other"), "push", "-q")
 	e.write(e.path("brain/new"), "staged")
 	e.git(e.path("brain"), "add", "new")
-	e.write(e.path("brain/brain.json"), "{\"projects\": {\"app\": {}}}\n")
+	e.write(e.path("brain/brain.json"), "{\"projects\": {\"acme/app\": {}}}\n")
 
-	if err := b.PushManifest("nerve: add project app", &events{}); err == nil {
+	if err := b.PushManifest("nerve: add project acme/app", &events{}); err == nil {
 		t.Fatal("no error")
 	}
 
@@ -921,15 +921,15 @@ func TestPushManifestSaysWhetherTheRemoteMoved(t *testing.T) {
 	e.write(e.path("other/z"), "z") // the remote moves on meanwhile
 	e.commit(e.path("other"))
 	e.git(e.path("other"), "push", "-q")
-	e.write(e.path("brain/brain.json"), "{\"projects\": {\"app\": {}}}\n")
+	e.write(e.path("brain/brain.json"), "{\"projects\": {\"acme/app\": {}}}\n")
 
-	if err := b.PushManifest("nerve: add project app", &events{}); !errors.Is(err, app.ErrRemoteMoved) {
+	if err := b.PushManifest("nerve: add project acme/app", &events{}); !errors.Is(err, app.ErrRemoteMoved) {
 		t.Errorf("got %v, want the remote moved", err)
 	}
 
 	e.git(e.path("brain"), "remote", "set-url", "origin", e.path("nowhere.git"))
-	e.write(e.path("brain/brain.json"), "{\"projects\": {\"app\": {}}}\n")
-	if err := b.PushManifest("nerve: add project app", &events{}); err == nil || errors.Is(err, app.ErrRemoteMoved) {
+	e.write(e.path("brain/brain.json"), "{\"projects\": {\"acme/app\": {}}}\n")
+	if err := b.PushManifest("nerve: add project acme/app", &events{}); err == nil || errors.Is(err, app.ErrRemoteMoved) {
 		t.Errorf("got %v, want a failure that is not the remote moving", err)
 	}
 }
@@ -938,7 +938,7 @@ func TestPushOffersAForceEachWayWhenTheRemotesCommitsClashWithChangesHere(t *tes
 	e := newTestEnv(t)
 	e.identity()
 	theirs := e.published() // the remote changed brain.json
-	e.write(e.path("brain/brain.json"), "{\"projects\": {\"app\": {}}}\n")
+	e.write(e.path("brain/brain.json"), "{\"projects\": {\"acme/app\": {}}}\n")
 
 	err := NewBrainCheckout(e.path("brain")).Push("add app", false, &events{})
 

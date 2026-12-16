@@ -43,10 +43,10 @@ const usage = `usage: nerve <command>
                                working directory stands; outside a listed checkout, every project
   check                        validate the Brain (run by its CI)
 
-  project add [<name>]         list this checkout as a project, named after its repo or <name>,
-                               then sync it
+  project add [<owner>/<repo>] list this checkout as the project its origin remote names, or the
+                               one given, then sync it
   project ls                   the projects, and their checkouts on this machine
-  project rm <name>            clean its checkouts here, and drop it from the Brain
+  project rm <owner>/<repo>    clean its checkouts here, and drop it from the Brain
 
   skill add|rm <name>...       add skills to the project, or take them out (rm --all: out of every project)
   agent add|rm <name>...       the same for own agents
@@ -66,7 +66,7 @@ const usage = `usage: nerve <command>
   help [<command>], --help, -h print this, or the lines of <command>
 
 status, and the skill, agent, hook, plugin and setting commands act on the project around the
-working directory; --project <name> names another.
+working directory; --project <owner>/<repo> names another.
 A key that holds a dot is written in double quotes: enabledPlugins."x@y.z".
 -- ends the flags, so a value after it may start with --.
 Commands that change brain.json first bring the remote's, then commit and push the change.

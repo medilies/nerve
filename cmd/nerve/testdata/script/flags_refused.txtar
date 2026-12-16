@@ -7,14 +7,14 @@ cd proj
 stderr '^--json is not a flag nerve knows'
 ! stdout .
 
-! exec nerve setting set model sonnet --user --project app
+! exec nerve setting set model sonnet --user --project acme/app
 stderr 'each say where to act: pass one'
-! exec nerve skill rm a --all --project=app
+! exec nerve skill rm a --all --project=acme/app
 stderr 'each say where to act: pass one'
 ! exec nerve setting rm model --all
 stderr '^--all does not go with this command$'
 
-! exec nerve sync --project app
+! exec nerve sync --project acme/app
 stderr '^--project does not go with this command$'
 stderr '^  sync '
 ! exec nerve skill add a --user

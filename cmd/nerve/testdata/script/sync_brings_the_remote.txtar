@@ -4,7 +4,7 @@
 
 exec nerve init brain
 cd proj
-exec nerve project add app
+exec nerve project add acme/app
 exec git clone -q ../brain.git ../up
 cd ../up
 exec git commit -q --allow-empty -m ahead

@@ -44,7 +44,7 @@ func TestAFullSyncLeavesTheUsersFileAloneWhenTheBrainHasNoUserSettings(t *testin
 
 func TestASyncOfTheCheckoutHereLeavesTheUsersFileAlone(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.brain.m.UserSettings = map[string]any{"model": "opus"}
 
 	e.must(e.sync("/w/app", app.SyncOptions{Here: true}))
@@ -56,7 +56,7 @@ func TestASyncOfTheCheckoutHereLeavesTheUsersFileAlone(t *testing.T) {
 
 func TestUserSettingsDoNotReachACheckout(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.brain.m.UserSettings = map[string]any{"model": "opus"}
 
 	e.must(e.sync("/w", app.SyncOptions{}))
@@ -108,7 +108,7 @@ func TestAFullSyncOfUnchangedUserSettingsIsUpToDate(t *testing.T) {
 
 func TestAFullSyncReportsAUsersFileItCannotWriteAndStillSyncsEveryCheckout(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
+	e.listed("acme/app", "/w/app").Settings = map[string]any{"model": "opus"}
 	e.brain.m.UserSettings = map[string]any{"effortLevel": "high"}
 	e.trees.links[userPath] = "/dotfiles/settings.json"
 
@@ -143,7 +143,7 @@ func TestSetSettingForTheUserPushesThenWritesTheUsersFile(t *testing.T) {
 
 func TestSetSettingForTheUserLeavesTheCheckoutHereAlone(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
+	e.listed("acme/app", "/w/app").Settings = map[string]any{"model": "opus"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	e.trees.settings["/w/app/.claude/settings.local.json"]["model"] = "sonnet"
 	r := &recorder{}
@@ -182,7 +182,7 @@ func TestRemoveSettingForTheUserTakesItOutOfTheUsersFile(t *testing.T) {
 
 func TestRemoveSettingFromAProjectNamesTheUserSettingsThatHoldIt(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.brain.m.UserSettings = map[string]any{"model": "opus"}
 
 	err := e.app.RemoveSetting(target("/w/app"), "model", &recorder{})
@@ -194,7 +194,7 @@ func TestRemoveSettingFromAProjectNamesTheUserSettingsThatHoldIt(t *testing.T) {
 
 func TestStatusShowsTheUsersFileWithItsDrift(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.brain.m.UserSettings = map[string]any{"model": "opus"}
 	e.must(e.sync("/w", app.SyncOptions{}))
 	e.userFile()["model"] = "sonnet"
@@ -272,7 +272,7 @@ func TestAFullSyncRefusesAUsersFileInALinkedClaudeFolder(t *testing.T) {
 
 func TestWithoutAHomeFolderAFullSyncReportsTheUsersFileAndStillSyncsEveryCheckout(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
+	e.listed("acme/app", "/w/app").Settings = map[string]any{"model": "opus"}
 	e.brain.m.UserSettings = map[string]any{"effortLevel": "high"}
 	e.machine.noHome = true
 
@@ -297,7 +297,7 @@ func TestASettingCommandForTheUserWithoutAHomeFolderRefusesBeforePushing(t *test
 
 func TestAFullSyncReportsAUserStateItCannotSaveAndStillSyncsEveryCheckout(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
+	e.listed("acme/app", "/w/app").Settings = map[string]any{"model": "opus"}
 	e.brain.m.UserSettings = map[string]any{"effortLevel": "high"}
 	e.machine.fail["SaveUserState"] = errors.New("disk full")
 
@@ -422,30 +422,30 @@ func TestSetSettingForTheUserOfAValueTheBrainHoldsBringsTheUsersFileBack(t *test
 
 func TestRemoveSettingForTheUserNamesTheProjectsThatHoldIt(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
-	e.listed("web", "/w/web").Settings = map[string]any{"model": "haiku"}
+	e.listed("acme/app", "/w/app").Settings = map[string]any{"model": "opus"}
+	e.listed("acme/web", "/w/web").Settings = map[string]any{"model": "haiku"}
 
 	err := e.app.RemoveSetting(userAt("/w"), "model", &recorder{})
 
-	if want := "the user settings do not hold model, projects app and web do: take it out with nerve setting rm --project app model, or nerve setting rm --project web model"; err == nil || err.Error() != want {
+	if want := "the user settings do not hold model, projects acme/app and acme/web do: take it out with nerve setting rm --project acme/app model, or nerve setting rm --project acme/web model"; err == nil || err.Error() != want {
 		t.Errorf("got %v, want %q", err, want)
 	}
 }
 
 func TestRemoveSettingForTheUserNamesTheOneProjectThatHoldsIt(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
+	e.listed("acme/app", "/w/app").Settings = map[string]any{"model": "opus"}
 
 	err := e.app.RemoveSetting(userAt("/w"), "model", &recorder{})
 
-	if want := "the user settings do not hold model, project app does: take it out with nerve setting rm --project app model"; err == nil || err.Error() != want {
+	if want := "the user settings do not hold model, project acme/app does: take it out with nerve setting rm --project acme/app model"; err == nil || err.Error() != want {
 		t.Errorf("got %v, want %q", err, want)
 	}
 }
 
 func TestRemoveSettingFromAProjectNamesARunnableCommandForAKeyWithALeadingDash(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	e.brain.m.UserSettings = map[string]any{"-x": "a"}
 
 	err := e.app.RemoveSetting(target("/w/app"), "-x", &recorder{})

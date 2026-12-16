@@ -13,8 +13,8 @@ stderr '^  setting set '
 stderr '^  setting rm '
 ! stderr '^  init '
 
-! exec nerve project add app extra
-stderr '^nerve does not know this command line: project add app extra$'
+! exec nerve project add acme/app extra
+stderr '^nerve does not know this command line: project add acme/app extra$'
 stderr '^  project add '
 
 ! exec nerve skill --bogus

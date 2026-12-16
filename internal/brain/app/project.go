@@ -9,9 +9,10 @@ import (
 	"github.com/medilies/nerve/internal/brain/domain"
 )
 
-// AddProject lists the checkout around dir as project name, or one named
-// after its repo, adding an empty entry for a new project, then syncs the
-// checkout. A checkout sync would refuse, it refuses and changes nothing.
+// AddProject lists the checkout around dir as project name, or the one its
+// repo's origin remote names, adding an empty entry for a new project, then
+// syncs the checkout. A checkout sync would refuse, it refuses and changes
+// nothing.
 func (a App) AddProject(dir, name string, r Reporter) error {
 	t, err := a.Trees.Locate(dir)
 	if err != nil {
@@ -20,14 +21,22 @@ func (a App) AddProject(dir, name string, r Reporter) error {
 	if filepath.Clean(t.Top) == filepath.Clean(a.Brain.Root()) {
 		return fmt.Errorf("%s is the Brain's checkout, not a project's: run nerve project add in a project", t.Top)
 	}
-	if name == "" && !domain.NamePattern.MatchString(t.RepoName()) {
-		return fmt.Errorf("the repo's folder %s is not a project name, which is lowercase words joined by hyphens: name one, as in nerve project add <name>", t.RepoName())
-	}
 	if name == "" {
-		name = t.RepoName()
+		remote, err := a.Trees.Origin(t.Top)
+		if err != nil {
+			return err
+		}
+		named, ok := domain.ProjectName(remote)
+		switch {
+		case remote == "":
+			return fmt.Errorf("%s has no origin remote to name its project after: name it, as in nerve project add <owner>/<repo>", t.Top)
+		case !ok: // the remote may hold a password: it is not shown
+			return fmt.Errorf("the origin remote of %s names no <owner>/<repo>: name the project, as in nerve project add <owner>/<repo>", t.Top)
+		}
+		name = named
 	}
-	if !domain.NamePattern.MatchString(name) {
-		return fmt.Errorf("project %q must be lowercase words joined by hyphens", name)
+	if err := domain.CheckProjectName(name); err != nil {
+		return err
 	}
 	// A checkout sync would refuse, it refuses before anything changes.
 	if err := a.precheck(t); err != nil {
@@ -114,9 +123,6 @@ func syncState(st domain.TreeState, head string) string {
 // it from the Brain, then unlists its checkouts here; other machines clean
 // theirs at their next sync.
 func (a App) RemoveProject(name string, r Reporter) error {
-	if !domain.NamePattern.MatchString(name) {
-		return fmt.Errorf("no project %q: a project's name is lowercase words joined by hyphens", name)
-	}
 	l, err := a.fresh(r)
 	if err != nil {
 		return err

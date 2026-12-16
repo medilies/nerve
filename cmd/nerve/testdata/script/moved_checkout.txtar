@@ -3,14 +3,14 @@
 
 exec nerve init brain
 cd proj
-exec nerve project add app
+exec nerve project add acme/app
 exec nerve sync --here
 cd $HOME
 mv proj proj2
 exec nerve sync
 stdout '^unlisted .*/proj'
 cd proj2
-exec nerve project add app
+exec nerve project add acme/app
 
 exec nerve sync --here
 

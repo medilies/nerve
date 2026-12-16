@@ -36,7 +36,7 @@ func TestScripts(t *testing.T) {
 }
 
 // setupWorld makes $WORK a HOME holding a Brain at brain, pushed to its
-// remote at brain.git, and a project checkout at proj, listed nowhere yet. A script's own files are written first, so it can give the
+// remote at brain.git, and a project checkout at proj, whose origin remote names acme/proj, listed nowhere yet. A script's own files are written first, so it can give the
 // Brain a brain.json, skills and agents. Git reads no config of the user's,
 // and https://github.com/ is routed to local repos under $WORK/github.
 func setupWorld(env *testscript.Env) error {
@@ -93,6 +93,7 @@ func setupWorld(env *testscript.Env) error {
 		{"proj", []string{"init", "-q", "-b", "main"}},
 		{"proj", []string{"add", "-A"}},
 		{"proj", []string{"commit", "-q", "-m", "a"}},
+		{"proj", []string{"remote", "add", "origin", "https://github.com/acme/proj.git"}},
 	} {
 		cmd := exec.Command("git", c.args...)
 		cmd.Dir = filepath.Join(home, c.dir)

@@ -19,8 +19,26 @@ var (
 	RepoPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`)
 	SHAPattern  = regexp.MustCompile(`^[0-9a-f]{40}$`)
 	NamePattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
-	pathPattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$`)
+	// projectPattern is the owner and name of a repo, in lowercase. A
+	// leading hyphen would read as a flag in every command.
+	projectPattern = regexp.MustCompile(`^[a-z0-9_.][a-z0-9_.-]*/[a-z0-9_.-]+$`)
+	pathPattern    = regexp.MustCompile(`^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*$`)
 )
+
+// CheckProjectName says why name is not a project's name: the owner and
+// name of its repo, in lowercase.
+func CheckProjectName(name string) error {
+	if !projectPattern.MatchString(name) || hasDotPart(name) {
+		return fmt.Errorf("project %q must be <owner>/<repo> in lowercase, such as acme/billing", name)
+	}
+	return nil
+}
+
+// hasDotPart says whether a part of path is . or .., which name no folder
+// or repo of their own.
+func hasDotPart(path string) bool {
+	return slices.ContainsFunc(strings.Split(path, "/"), func(p string) bool { return p == "." || p == ".." })
+}
 
 // Manifest is a Brain's brain.json: the settings it allows, the
 // third-party sources it pins, the hooks it defines, its user settings, and
@@ -237,13 +255,13 @@ func (m Manifest) Validate() error {
 		}
 	}
 	for i, s := range m.Sources {
-		if !RepoPattern.MatchString(s.Repo) || slices.ContainsFunc(strings.Split(s.Repo, "/"), func(p string) bool { return p == "." || p == ".." }) {
+		if !RepoPattern.MatchString(s.Repo) || hasDotPart(s.Repo) {
 			return fmt.Errorf("%s: repo %q is not owner/name", ManifestFile, s.Repo)
 		}
 		if !SHAPattern.MatchString(s.SHA) {
 			return fmt.Errorf("%s: %s: sha must be a full 40-character lowercase commit", ManifestFile, s.Repo)
 		}
-		if s.Path != "" && (!pathPattern.MatchString(s.Path) || slices.ContainsFunc(strings.Split(s.Path, "/"), func(p string) bool { return p == "." || p == ".." })) {
+		if s.Path != "" && (!pathPattern.MatchString(s.Path) || hasDotPart(s.Path)) {
 			return fmt.Errorf("%s: %s: path %q must be a folder in the repo, such as skills/eng", ManifestFile, s.Repo, s.Path)
 		}
 		if len(s.Skills) == 0 {
@@ -282,8 +300,8 @@ func (m Manifest) Validate() error {
 	}
 	for _, name := range SortedKeys(m.Projects) {
 		p := m.Projects[name]
-		if !NamePattern.MatchString(name) {
-			return fmt.Errorf("%s: project %q must be lowercase words joined by hyphens", ManifestFile, name)
+		if err := CheckProjectName(name); err != nil {
+			return fmt.Errorf("%s: %w: rename it by hand", ManifestFile, err)
 		}
 		if at := nullAt("projects."+name+".settings.", p.Settings); at != "" {
 			return fmt.Errorf("%s: %s: settings cannot hold null: nerve setting rm removes a setting", ManifestFile, at)

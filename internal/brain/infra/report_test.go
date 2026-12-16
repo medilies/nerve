@@ -50,13 +50,13 @@ func TestTextReportShowsNoControlCharacter(t *testing.T) {
 func TestHookReportSaysHowTheCheckoutStandsItsDriftAndProblems(t *testing.T) {
 	doc := hookDoc(t, []app.Event{
 		{Kind: app.EvBrain, Path: "/brain"},
-		{Kind: app.EvProject, Project: "app", Detail: "1 skill"},
-		{Kind: app.EvCheckout, Path: "/w/app", Project: "app", Detail: "synced at abcdef0; 1 change waits", Fix: "nerve sync --here"},
+		{Kind: app.EvProject, Project: "acme/app", Detail: "1 skill"},
+		{Kind: app.EvCheckout, Path: "/w/app", Project: "acme/app", Detail: "synced at abcdef0; 1 change waits", Fix: "nerve sync --here"},
 		{Kind: app.EvItem, Item: "skill nerve", Detail: "linked as .claude/skills/nerve"},
 		{Kind: app.EvDrift, Key: "model", Local: `"sonnet"`, Brain: `"opus"`},
 	}, errors.New("boom"))
 
-	want := "nerve: checkout /w/app (app): synced at abcdef0; 1 change waits: nerve sync --here\n" +
+	want := "nerve: checkout /w/app (acme/app): synced at abcdef0; 1 change waits: nerve sync --here\n" +
 		"drift    model is \"sonnet\" here, \"opus\" in the Brain\nerror: boom"
 	if len(doc) != 1 || doc["systemMessage"] != want {
 		t.Errorf("doc is %v", doc)
@@ -96,10 +96,10 @@ func TestAReportThatCannotBePrintedSaysSo(t *testing.T) {
 func TestHookReportSaysWhatTheBrainHasNotPushed(t *testing.T) {
 	doc := hookDoc(t, []app.Event{
 		{Kind: app.EvBrain, Path: "/brain", Detail: "1 commit not pushed"},
-		{Kind: app.EvCheckout, Path: "/w/app", Project: "app", Detail: "synced at abcdef0"},
+		{Kind: app.EvCheckout, Path: "/w/app", Project: "acme/app", Detail: "synced at abcdef0"},
 	}, nil)
 
-	if want := "nerve: brain    /brain (1 commit not pushed)\ncheckout /w/app (app): synced at abcdef0"; doc["systemMessage"] != want {
+	if want := "nerve: brain    /brain (1 commit not pushed)\ncheckout /w/app (acme/app): synced at abcdef0"; doc["systemMessage"] != want {
 		t.Errorf("doc is %v", doc)
 	}
 }

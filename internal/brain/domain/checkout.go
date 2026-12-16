@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"net/url"
 	"path"
 	"path/filepath"
 	"strings"
@@ -36,13 +37,30 @@ type Tree struct {
 	Repo string
 }
 
-// RepoName is the name of the folder that holds the repo: the same for
-// each of its worktrees.
-func (t Tree) RepoName() string {
-	if filepath.Base(t.Repo) == ".git" {
-		return filepath.Base(filepath.Dir(t.Repo))
+// ProjectName is the name a project takes from its repo's remote: its
+// path, an owner and a repo and no more, in lowercase, such as acme/billing
+// for git@github.com:acme/billing.git. A remote with no host, such as a
+// path on this machine, names none, nor does one whose path is shorter or
+// longer.
+func ProjectName(remote string) (string, bool) {
+	var p string
+	if strings.Contains(remote, "://") {
+		u, err := url.Parse(remote)
+		if err != nil || u.Host == "" || u.Scheme == "file" {
+			return "", false
+		}
+		p = u.Path
+	} else {
+		// As scp writes it, [user@]host:path. A path on this machine has
+		// no colon before its first slash.
+		host, rest, ok := strings.Cut(remote, ":")
+		if !ok || host == "" || strings.Contains(host, "/") {
+			return "", false
+		}
+		p = rest
 	}
-	return strings.TrimSuffix(filepath.Base(t.Repo), ".git")
+	name := strings.ToLower(strings.TrimSuffix(strings.Trim(p, "/"), ".git"))
+	return name, CheckProjectName(name) == nil
 }
 
 // TreeState is what a sync last did to one working tree, so nerve removes

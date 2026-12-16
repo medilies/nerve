@@ -48,16 +48,16 @@ To use the Brain's own things here, find what it offers in the Brain, at the pat
 
 ## Commands
 
-A command that acts on one project, such as `skill add` or `setting set`, acts on the one around the working directory; `--project <name>` names another.
+A command that acts on one project, such as `skill add` or `setting set`, acts on the one around the working directory; `--project <owner>/<repo>` names another.
 
 | Command | Use |
 | --- | --- |
 | `nerve status` | Where things stand: what waits for a sync, the team's own, drift. |
 | `nerve sync --here` | Make the Brain its remote's, then carry it to this project, over its drift. It refuses to drop Brain work not pushed; `-f` drops it: ask first. `nerve sync` does the user's settings file and every checkout on the machine. |
 | `nerve push [<message>]` | Commit everything in the Brain, such as a new own skill, then push it. With no message, nerve writes one. When the remote has commits too, it refuses; `-f` overwrites the remote's: ask first. |
-| `nerve project add [<name>]` | List this checkout, a worktree included, as a project named after its repo or `<name>`, then sync it. Settings it already has stay as personal settings, but where the Brain sets them, the Brain's values replace them. |
+| `nerve project add [<owner>/<repo>]` | List this checkout, a worktree included, as the project its `origin` remote names, such as `acme/billing`, or the one given, then sync it. That name goes into the Brain: with a public Brain, ask first. A repo with no `origin`, or one whose path is more than an owner and a repo, needs the name. Settings it already has stay as personal settings, but where the Brain sets them, the Brain's values replace them. |
 | `nerve project ls` | The Brain's projects, and their checkouts on this machine. |
-| `nerve project rm <name>` | Clean its checkouts here, and drop it from the Brain. Ask first. |
+| `nerve project rm <owner>/<repo>` | Clean its checkouts here, and drop it from the Brain. Ask first. |
 | `nerve skill add\|rm <name>...`, `agent …`, `hook …`, `plugin add\|rm <plugin>@<marketplace>...` | Change what the project lists, several names of one kind in one push, then sync this checkout. `rm --all` takes them out of every project. |
 | `nerve setting set <key> <value>` | Value is JSON or text. `--user` puts it in the user settings, from any folder, then writes `~/.claude/settings.json`. nerve refuses a setting the Brain does not allow: offer `nerve allow add`, or write it in the checkout's `.claude/settings.local.json`, or with `--user` in `~/.claude/settings.json`, where nerve keeps it. A setting nerve allows takes only a value Claude Code takes there; the error says what fits. A key that holds a dot or `=` goes in double quotes: `enabledPlugins."x@y.z"`. |
 | `nerve setting add <key> <value>` | Add one item to a list, such as `permissions.allow`. `--user` and refusals as for `set`. |

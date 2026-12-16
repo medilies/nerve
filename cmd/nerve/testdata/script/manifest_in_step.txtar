@@ -4,27 +4,27 @@
 
 exec nerve init brain
 cd proj
-exec nerve project add app
+exec nerve project add acme/app
 
 # Another machine pushes a change.
 exec git clone -q ../brain.git ../other
 cd ../other
-exec sh -c 'printf "{\"projects\": {\"app\": {\"skills\": [\"go-stack\"]}}}\n" > brain.json'
+exec sh -c 'printf "{\"projects\": {\"acme/app\": {\"skills\": [\"go-stack\"]}}}\n" > brain.json'
 exec git commit -qam 'other machine'
 exec git push -q
 cd ../proj
 
 exec nerve agent add reviewer
 stdout '^synced   the Brain to [0-9a-f]{7}$'
-stdout '^pushed   the Brain at [0-9a-f]{7}: nerve: add agent reviewer to project app$'
+stdout '^pushed   the Brain at [0-9a-f]{7}: nerve: add agent reviewer to project acme/app$'
 exec git -C ../brain.git show main:brain.json
 stdout '"skills": \[\n +"go-stack"\n +\]'
 stdout '"agents": \[\n +"reviewer"\n +\]'
 
 # brain.json edited here, not pushed.
-replace ../brain/brain.json '"app": {' '"other": {}, "app": {'
+replace ../brain/brain.json '"acme/app": {' '"acme/other": {}, "acme/app": {'
 ! exec nerve setting set model opus
-stdout '^\+    "other": \{\}, "app": \{$'
+stdout '^\+    "acme/other": \{\}, "acme/app": \{$'
 stderr '^error: brain.json in the Brain at .*/brain has changes not pushed\.$'
 stderr '^Run one of these, then this command again:$'
 stderr '^  nerve push                    commit every change in the Brain, and push it$'

@@ -33,13 +33,13 @@ func TestAddItemTakesSeveralNamesInOnePush(t *testing.T) {
 
 	e.must(r, e.app.AddItem(target("/w/app"), "agent", []string{"reviewer", "explorer"}, r))
 
-	if got := e.project("app").Agents; !reflect.DeepEqual(got, []string{"reviewer", "explorer"}) {
+	if got := e.project("acme/app").Agents; !reflect.DeepEqual(got, []string{"reviewer", "explorer"}) {
 		t.Errorf("agents are %v", got)
 	}
-	if want := []string{"nerve: add agent reviewer, explorer to project app"}; !reflect.DeepEqual(e.brain.manifestPushes, want) {
+	if want := []string{"nerve: add agent reviewer, explorer to project acme/app"}; !reflect.DeepEqual(e.brain.manifestPushes, want) {
 		t.Errorf("pushes are %q, want %q", e.brain.manifestPushes, want)
 	}
-	contains(t, r, "added    agent reviewer to project app", "added    agent explorer to project app")
+	contains(t, r, "added    agent reviewer to project acme/app", "added    agent explorer to project acme/app")
 }
 
 func TestAddItemRefusesEveryNameWhenOneIsRefused(t *testing.T) {
@@ -65,10 +65,10 @@ func TestAddItemRefusesACheckoutHereSyncWouldRefuseAndChangesNothing(t *testing.
 
 func TestAddItemForAnotherProjectLeavesTheCheckoutHereAsItIs(t *testing.T) {
 	e := brainEnv(t)
-	e.brain.m.Projects["other"] = &domain.Project{}
+	e.brain.m.Projects["acme/other"] = &domain.Project{}
 	r := &recorder{}
 
-	e.must(r, e.app.AddItem(app.ProjectRef{Dir: "/w/app", Project: "other"}, "skill", []string{"go-stack"}, r))
+	e.must(r, e.app.AddItem(app.ProjectRef{Dir: "/w/app", Project: "acme/other"}, "skill", []string{"go-stack"}, r))
 
 	if len(e.trees.links) > 0 {
 		t.Errorf("links %v: want no sync", e.trees.links)
@@ -79,7 +79,7 @@ func TestAddItemOutsideAListedCheckoutOnlyPushes(t *testing.T) {
 	e := brainEnv(t)
 	r := &recorder{}
 
-	e.must(r, e.app.AddItem(app.ProjectRef{Dir: "/w/fresh", Project: "app"}, "skill", []string{"go-stack"}, r))
+	e.must(r, e.app.AddItem(app.ProjectRef{Dir: "/w/fresh", Project: "acme/app"}, "skill", []string{"go-stack"}, r))
 
 	if len(e.brain.manifestPushes) != 1 || len(e.trees.links) > 0 {
 		t.Errorf("pushes %q, links %v: want one push and no sync", e.brain.manifestPushes, e.trees.links)
@@ -99,14 +99,14 @@ func TestAddItemAlreadyListedPushesNothingButSyncsHere(t *testing.T) {
 
 func TestRemoveItemTakesSeveralNamesAndUnlinksThemHere(t *testing.T) {
 	e := brainEnv(t)
-	e.project("app").Skills = []string{"tdd", "go-stack"}
+	e.project("acme/app").Skills = []string{"tdd", "go-stack"}
 	e.must(&recorder{}, e.app.Sync(app.SyncOptions{Dir: "/w/app", Here: true}, &recorder{}))
 	r := &recorder{}
 
 	e.must(r, e.app.RemoveItem(target("/w/app"), "skill", []string{"tdd", "go-stack"}, false, r))
 
-	if len(e.project("app").Skills) > 0 || len(e.brain.manifestPushes) != 1 {
-		t.Errorf("skills %v, pushes %q", e.project("app").Skills, e.brain.manifestPushes)
+	if len(e.project("acme/app").Skills) > 0 || len(e.brain.manifestPushes) != 1 {
+		t.Errorf("skills %v, pushes %q", e.project("acme/app").Skills, e.brain.manifestPushes)
 	}
 	for _, name := range []string{"tdd", "go-stack"} {
 		if _, ok := e.trees.links["/w/app/.claude/skills/"+name]; ok {
@@ -163,7 +163,7 @@ func TestAddItemWithTheProjectHereNamedSyncsHere(t *testing.T) {
 	e := brainEnv(t)
 	r := &recorder{}
 
-	e.must(r, e.app.AddItem(app.ProjectRef{Dir: "/w/app", Project: "app"}, "skill", []string{"go-stack"}, r))
+	e.must(r, e.app.AddItem(app.ProjectRef{Dir: "/w/app", Project: "acme/app"}, "skill", []string{"go-stack"}, r))
 
 	if _, ok := e.trees.links["/w/app/.claude/skills/go-stack"]; !ok {
 		t.Errorf("links are %v, want go-stack", e.trees.links)
@@ -176,7 +176,7 @@ func TestRemoveItemSkipsARepeatedName(t *testing.T) {
 
 	e.must(r, e.app.RemoveItem(target("/w/app"), "skill", []string{"tdd", "tdd"}, false, r))
 
-	if want := []string{"nerve: remove skill tdd from project app"}; !reflect.DeepEqual(e.brain.manifestPushes, want) {
+	if want := []string{"nerve: remove skill tdd from project acme/app"}; !reflect.DeepEqual(e.brain.manifestPushes, want) {
 		t.Errorf("pushes are %q, want %q", e.brain.manifestPushes, want)
 	}
 }
@@ -209,7 +209,7 @@ func TestRemoveSettingTakesItOutHere(t *testing.T) {
 
 func TestSetSettingOverwritesAllDriftHere(t *testing.T) {
 	e := brainEnv(t)
-	e.project("app").Settings = map[string]any{"model": "opus", "effortLevel": "high"}
+	e.project("acme/app").Settings = map[string]any{"model": "opus", "effortLevel": "high"}
 	e.must(e.sync("/w/app", app.SyncOptions{Here: true}))
 	e.settings("/w/app")["model"] = "sonnet"
 	e.settings("/w/app")["effortLevel"] = "low"
@@ -224,7 +224,7 @@ func TestSetSettingOverwritesAllDriftHere(t *testing.T) {
 
 func TestSetSettingToTheBrainsValueDropsItsDriftHere(t *testing.T) {
 	e := brainEnv(t)
-	e.project("app").Settings = map[string]any{"model": "opus"}
+	e.project("acme/app").Settings = map[string]any{"model": "opus"}
 	e.must(e.sync("/w/app", app.SyncOptions{Here: true}))
 	e.settings("/w/app")["model"] = "sonnet"
 	r := &recorder{}
@@ -238,7 +238,7 @@ func TestSetSettingToTheBrainsValueDropsItsDriftHere(t *testing.T) {
 
 func TestAddSettingOverwritesTheDriftOfItsItemHere(t *testing.T) {
 	e := brainEnv(t)
-	e.project("app").Settings = map[string]any{"permissions": map[string]any{"allow": []any{"Read"}}}
+	e.project("acme/app").Settings = map[string]any{"permissions": map[string]any{"allow": []any{"Read"}}}
 	e.must(e.sync("/w/app", app.SyncOptions{Here: true}))
 	e.settings("/w/app")["permissions"] = map[string]any{"allow": []any{}}
 	r := &recorder{}

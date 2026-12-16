@@ -19,9 +19,9 @@ exec git push -q
 cd $WORK
 exec nerve init brain
 cd proj
-exec nerve project add app
+exec nerve project add acme/app
 cd $WORK
-exec nerve skill add grilling --project app
+exec nerve skill add grilling --project acme/app
 cd proj
 exec sh -c 'echo "{}" > $HOME/brain/unpushed.json'
 exec git -C $HOME/brain add unpushed.json

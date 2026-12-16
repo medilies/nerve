@@ -5,7 +5,7 @@
 
 exec nerve init brain
 cd proj
-exec nerve project add app
+exec nerve project add acme/app
 exec nerve setting set model opus
 exec nerve setting set effortLevel high
 exec nerve setting add permissions.allow Read

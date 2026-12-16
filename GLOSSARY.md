@@ -54,7 +54,7 @@ The commit at the end of a source's default branch, where `nerve update` moves i
 _Avoid_: head, latest
 
 **Project**:
-An entry in a Brain naming what one codebase gets from it; beyond user settings, nothing reaches a project it does not list.
+An entry in a Brain, named `<owner>/<repo>` after one repo, listing what that repo's checkouts get from it; beyond user settings, nothing reaches a project it does not list.
 _Avoid_: repo, workspace
 
 **Checkout**:

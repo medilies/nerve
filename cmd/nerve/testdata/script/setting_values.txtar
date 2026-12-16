@@ -3,7 +3,7 @@
 
 exec nerve init brain
 cd proj
-exec nerve project add app
+exec nerve project add acme/app
 
 ! exec nerve setting set model 42
 stderr '^error: model must be text$'

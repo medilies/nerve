@@ -20,7 +20,7 @@ exec git push -q
 cd $WORK
 exec nerve init brain
 cd proj
-exec nerve project add app
+exec nerve project add acme/app
 exec nerve skill add grilling
 exec nerve skill add grill-me
 

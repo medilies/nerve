@@ -35,6 +35,19 @@ func (LocalTrees) Locate(dir string) (domain.Tree, error) {
 	return domain.Tree{Top: filepath.Clean(trim(top)), Repo: filepath.Clean(trim(common))}, nil
 }
 
+func (LocalTrees) Origin(dir string) (string, error) {
+	// The first URL is the one git fetches from; others are pushed to.
+	out, err := git(dir, "config", "--get-all", "remote.origin.url")
+	switch {
+	case err == nil:
+		first, _, _ := strings.Cut(trim(out), "\n")
+		return trim(first), nil
+	case exitCode(err) == 1: // 1: no such key
+		return "", nil
+	}
+	return "", err
+}
+
 func (LocalTrees) Exists(path string) bool { return fileExists(path) }
 
 func (LocalTrees) Present(path string) bool {

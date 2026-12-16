@@ -50,7 +50,7 @@ scripts beside it. `brain.json` says what each project gets:
 ```json
 {
   "projects": {
-    "billing": {
+    "acme/billing": {
       "skills": ["go-stack"],
       "plugins": ["gopls-lsp@claude-plugins-official"],
       "settings": {"model": "opus"}
@@ -111,7 +111,7 @@ nerve needs git 2.31 or later. It runs on Linux and macOS, not Windows.
 ## Usage
 
 ```sh
-nerve project add                    # list this checkout as a project named after its repo, and sync it
+nerve project add                    # list this checkout as the project its repo names, acme/billing say, and sync it
 nerve push                           # commit the Brain's own files, such as a new skill, and push them
 nerve skill add go-stack tdd         # give it skills, linked here at once; agent, hook and plugin work the same
 nerve setting set model opus         # a setting for it; --user for your user settings
@@ -128,7 +128,7 @@ nerve check                          # validate the Brain, as its CI does
 
 A command that acts on one project, such as `skill add` or
 `setting set`, acts on the one around the working directory;
-`--project <name>` names another. It then syncs the checkout here,
+`--project <owner>/<repo>` names another. It then syncs the checkout here,
 when the change reaches it. With `--user`, a setting command acts on
 your user settings from any folder, then writes
 `~/.claude/settings.json`. `nerve push` sends what other

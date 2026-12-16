@@ -11,7 +11,7 @@ import (
 
 func TestStatusShowsTheProjectItsLinksAndDriftWithoutChangingIt(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app").Settings = map[string]any{"model": "opus"}
+	e.listed("acme/app", "/w/app").Settings = map[string]any{"model": "opus"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	e.trees.settings["/w/app/.claude/settings.local.json"]["model"] = "sonnet"
 	e.trees.files["/w/app/.claude/agents/team.md"] = true
@@ -22,8 +22,8 @@ func TestStatusShowsTheProjectItsLinksAndDriftWithoutChangingIt(t *testing.T) {
 
 	contains(t, r,
 		"brain    /brain",
-		"project  app: 1 setting",
-		"checkout /w/app (app): synced at aaaaaaa",
+		"project  acme/app: 1 setting",
+		"checkout /w/app (acme/app): synced at aaaaaaa",
 		"agent team the team's",
 		`drift    /w/app/.claude/settings.local.json: model is "sonnet" here, "opus" in the Brain`)
 	if e.settings("/w/app")["model"] != "sonnet" {
@@ -33,12 +33,12 @@ func TestStatusShowsTheProjectItsLinksAndDriftWithoutChangingIt(t *testing.T) {
 
 func TestStatusOutsideACheckoutListsTheProjects(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 	r := &recorder{}
 
 	e.must(r, e.app.Status(target("/elsewhere"), r))
 
-	contains(t, r, "project  app: lists nothing yet", "checkout /w/app (app): never synced")
+	contains(t, r, "project  acme/app: lists nothing yet", "checkout /w/app (acme/app): never synced")
 }
 
 func TestStatusWithoutAMachineFileSaysSo(t *testing.T) {
@@ -57,7 +57,7 @@ func TestCommandsOutsideAListedCheckoutSayHowToAddIt(t *testing.T) {
 	e := newEnv(t)
 	e.checkout("/w/app")
 	err := e.app.AddItem(target("/w/app"), "skill", []string{"x"}, &recorder{})
-	if err == nil || err.Error() != "/w/app is not a listed checkout: run nerve project add <name> in it, or pass --project" {
+	if err == nil || err.Error() != "/w/app is not a listed checkout: run nerve project add in it, or pass --project" {
 		t.Errorf("got %v", err)
 	}
 }
@@ -68,14 +68,14 @@ func TestSyncHereOutsideAListedCheckoutSaysOnlyHowToAddIt(t *testing.T) {
 
 	_, err := e.sync("/w/app", app.SyncOptions{Here: true})
 
-	if err == nil || err.Error() != "/w/app is not a listed checkout: run nerve project add <name> in it" {
+	if err == nil || err.Error() != "/w/app is not a listed checkout: run nerve project add in it" {
 		t.Errorf("got %v", err)
 	}
 }
 
 func TestStatusRefusesAProjectTheBrainDoesNotList(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/app")
+	e.listed("acme/app", "/w/app")
 
 	err := e.app.Status(app.ProjectRef{Dir: "/w/app", Project: "typo"}, &recorder{})
 
@@ -156,13 +156,13 @@ func TestCheckRefusesASourceSkillMissingAtItsPin(t *testing.T) {
 
 func TestCheckRefusesItemsTheBrainCannotGive(t *testing.T) {
 	for kind, want := range map[string]string{
-		"skill":  `projects.app: the Brain has no skill "ghost"`,
-		"agent":  `projects.app: the Brain has no agent "ghost"`,
-		"hook":   `projects.app: brain.json defines no hook "ghost"`,
-		"plugin": `projects.app: plugin "ghost" must be <plugin>@<marketplace>`,
+		"skill":  `projects.acme/app: the Brain has no skill "ghost"`,
+		"agent":  `projects.acme/app: the Brain has no agent "ghost"`,
+		"hook":   `projects.acme/app: brain.json defines no hook "ghost"`,
+		"plugin": `projects.acme/app: plugin "ghost" must be <plugin>@<marketplace>`,
 	} {
 		e := newEnv(t)
-		*e.listed("app", "/w/app").List(kind) = []string{"ghost"}
+		*e.listed("acme/app", "/w/app").List(kind) = []string{"ghost"}
 		if out := check(t, e); !strings.Contains(out, want) {
 			t.Errorf("%s: check says:\n%s", kind, out)
 		}
@@ -184,7 +184,7 @@ func TestCheckPassesAGoodBrain(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("go-stack")
 	e.brain.agents["reviewer"] = true
-	e.listed("app", "/w/app").Skills = []string{"go-stack"}
+	e.listed("acme/app", "/w/app").Skills = []string{"go-stack"}
 	r := &recorder{}
 
 	e.must(r, e.app.Check(r))
@@ -196,45 +196,45 @@ func TestCheckPassesAGoodBrain(t *testing.T) {
 
 func TestStatusOfAProjectReportsEachOfItsCheckouts(t *testing.T) {
 	e := newEnv(t)
-	e.listed("app", "/w/p1")
+	e.listed("acme/app", "/w/p1")
 	e.checkout("/w/p2")
-	e.machine.machine.Checkouts = append(e.machine.machine.Checkouts, domain.Checkout{Path: "/w/p2", Project: "app"})
+	e.machine.machine.Checkouts = append(e.machine.machine.Checkouts, domain.Checkout{Path: "/w/p2", Project: "acme/app"})
 	r := &recorder{}
 
-	e.must(r, e.app.Status(app.ProjectRef{Dir: "/elsewhere", Project: "app"}, r))
+	e.must(r, e.app.Status(app.ProjectRef{Dir: "/elsewhere", Project: "acme/app"}, r))
 
-	contains(t, r, "checkout /w/p1 (app): never synced", "checkout /w/p2 (app): never synced")
+	contains(t, r, "checkout /w/p1 (acme/app): never synced", "checkout /w/p2 (acme/app): never synced")
 }
 
 func TestStatusCountsAListedSkillThatIsNotLinkedAsWaiting(t *testing.T) {
 	e := newEnv(t)
 	e.brain.m.Sources = []domain.Source{{Repo: "acme/up", SHA: pinA, Skills: []string{"grilling"}}}
-	e.listed("app", "/w/app").Skills = []string{"grilling"} // which the source does not serve
+	e.listed("acme/app", "/w/app").Skills = []string{"grilling"} // which the source does not serve
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	r := &recorder{}
 
 	e.must(r, e.app.Status(target("/w/app"), r))
 
-	contains(t, r, "checkout /w/app (app): synced at aaaaaaa; 1 change waits: nerve sync --here")
+	contains(t, r, "checkout /w/app (acme/app): synced at aaaaaaa; 1 change waits: nerve sync --here")
 }
 
 func TestStatusCountsWhatWaitsForASync(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("go-stack")
-	p := e.listed("app", "/w/app")
+	p := e.listed("acme/app", "/w/app")
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	p.Skills, p.Settings = []string{"go-stack"}, map[string]any{"model": "opus"}
 	r := &recorder{}
 
 	e.must(r, e.app.Status(target("/w/app"), r))
 
-	contains(t, r, "checkout /w/app (app): synced at aaaaaaa; 2 changes wait: nerve sync --here")
+	contains(t, r, "checkout /w/app (acme/app): synced at aaaaaaa; 2 changes wait: nerve sync --here")
 }
 
 func TestStatusWithAnUnreadableStateCallsNoLinkYours(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("go-stack")
-	e.listed("app", "/w/app").Skills = []string{"go-stack"}
+	e.listed("acme/app", "/w/app").Skills = []string{"go-stack"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	e.machine.unreadable["/w/app"] = true
 	r := &recorder{}
@@ -244,13 +244,13 @@ func TestStatusWithAnUnreadableStateCallsNoLinkYours(t *testing.T) {
 	if strings.Contains(r.String(), "yours") || strings.Contains(r.String(), "never synced") {
 		t.Errorf("status guessed whose links are there:\n%s", r)
 	}
-	contains(t, r, "checkout /w/app (app): state unknown until nerve sync")
+	contains(t, r, "checkout /w/app (acme/app): state unknown until nerve sync")
 }
 
 func TestStatusReportsAListedItemTheTeamHas(t *testing.T) {
 	e := newEnv(t)
 	e.brain.agents["reviewer"] = true
-	e.listed("app", "/w/app").Agents = []string{"reviewer"}
+	e.listed("acme/app", "/w/app").Agents = []string{"reviewer"}
 	e.trees.files["/w/app/.claude/agents/reviewer.md"] = true
 	e.trees.frontmatter["/w/app/.claude/agents/reviewer.md"] = map[string]string{"name": "reviewer", "description": "The team's."}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
@@ -264,9 +264,9 @@ func TestStatusReportsAListedItemTheTeamHas(t *testing.T) {
 func TestStatusLeavesOutALinkThatIsGoneAndNoLongerListed(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("go")
-	e.listed("app", "/w/app").Skills = []string{"go"}
+	e.listed("acme/app", "/w/app").Skills = []string{"go"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
-	e.project("app").Skills = nil
+	e.project("acme/app").Skills = nil
 	delete(e.trees.links, "/w/app/.claude/skills/go")
 	r := &recorder{}
 
@@ -280,7 +280,7 @@ func TestStatusLeavesOutALinkThatIsGoneAndNoLongerListed(t *testing.T) {
 func TestStatusShowsALinkWhoseTargetIsGoneOnlyAsAProblem(t *testing.T) {
 	e := newEnv(t)
 	e.ownSkill("go")
-	e.listed("app", "/w/app").Skills = []string{"go"}
+	e.listed("acme/app", "/w/app").Skills = []string{"go"}
 	e.must(e.sync("/w/app", app.SyncOptions{}))
 	e.trees.dangling["/brain/skills/go"] = true
 	r := &recorder{}

@@ -1,6 +1,6 @@
 # project add names and syncs its checkout
 
-Status: accepted, 2026-11-21. Amends, in [ADR 0005](0005-projects-opt-in.md), "`nerve project add <name>` makes that link once per checkout": the name is optional.
+Status: accepted, 2026-11-21. Amends, in [ADR 0005](0005-projects-opt-in.md), "`nerve project add <name>` makes that link once per checkout": the name is optional. Naming the project after the repo's folder superseded by [ADR 0021](0021-project-named-after-its-repo.md).
 
 ## Context
 

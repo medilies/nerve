@@ -21,28 +21,28 @@ func brainCommands(e *env) []struct {
 		name, message string
 		run           func(r *recorder) error
 	}{
-		{"project add", "nerve: add project fresh", func(r *recorder) error { return e.app.AddProject("/w/fresh", "fresh", r) }},
-		{"skill add", "nerve: add skill go-stack to project app", func(r *recorder) error {
+		{"project add", "nerve: add project acme/fresh", func(r *recorder) error { return e.app.AddProject("/w/fresh", "acme/fresh", r) }},
+		{"skill add", "nerve: add skill go-stack to project acme/app", func(r *recorder) error {
 			return e.app.AddItem(target("/w/app"), "skill", []string{"go-stack"}, r)
 		}},
-		{"skill rm", "nerve: remove skill tdd from project app", func(r *recorder) error {
+		{"skill rm", "nerve: remove skill tdd from project acme/app", func(r *recorder) error {
 			return e.app.RemoveItem(target("/w/app"), "skill", []string{"tdd"}, false, r)
 		}},
 		{"skill rm --all", "nerve: remove skill tdd from every project", func(r *recorder) error {
-			e.project("app").Skills = []string{"tdd"}
+			e.project("acme/app").Skills = []string{"tdd"}
 			return e.app.RemoveItem(target("/w/app"), "skill", []string{"tdd"}, true, r)
 		}},
-		{"setting set", "nerve: set model in project app", func(r *recorder) error {
+		{"setting set", "nerve: set model in project acme/app", func(r *recorder) error {
 			return e.app.SetSetting(target("/w/app"), "model", "opus", r)
 		}},
 		{"setting set --user", "nerve: set model in user settings", func(r *recorder) error {
 			return e.app.SetSetting(userAt("/w/app"), "model", "opus", r)
 		}},
-		{"setting add", "nerve: add an item to permissions.allow in project app", func(r *recorder) error {
+		{"setting add", "nerve: add an item to permissions.allow in project acme/app", func(r *recorder) error {
 			return e.app.AddSetting(target("/w/app"), "permissions.allow", "Read", r)
 		}},
-		{"setting rm", "nerve: remove outputStyle from project app", func(r *recorder) error {
-			e.project("app").Settings = map[string]any{"outputStyle": "x"}
+		{"setting rm", "nerve: remove outputStyle from project acme/app", func(r *recorder) error {
+			e.project("acme/app").Settings = map[string]any{"outputStyle": "x"}
 			return e.app.RemoveSetting(target("/w/app"), "outputStyle", r)
 		}},
 		{"allow add", "nerve: allow statusLine", func(r *recorder) error { return e.app.AllowSettings([]string{"statusLine"}, r) }},
@@ -51,13 +51,13 @@ func brainCommands(e *env) []struct {
 			return e.app.RemoveAllowedSettings([]string{"statusLine"}, r)
 		}},
 		{"update", "nerve: pin acme/up at " + pinB[:7], func(r *recorder) error { return e.app.Update("/w/app", "", false, false, r) }},
-		{"project rm", "nerve: remove project app", func(r *recorder) error { return e.app.RemoveProject("app", r) }},
+		{"project rm", "nerve: remove project acme/app", func(r *recorder) error { return e.app.RemoveProject("acme/app", r) }},
 	}
 }
 
 func brainEnv(t *testing.T) *env {
 	e := newEnv(t)
-	e.listed("app", "/w/app").Skills = []string{"tdd"}
+	e.listed("acme/app", "/w/app").Skills = []string{"tdd"}
 	e.checkout("/w/fresh")
 	e.ownSkill("go-stack")
 	e.ownSkill("tdd")
@@ -114,7 +114,7 @@ func TestACommandWhosePushFailsChangesNothing(t *testing.T) {
 	if err == nil || !strings.HasSuffix(err.Error(), ": nothing changed") {
 		t.Errorf("a push that fails again offers to run it again: %v", err)
 	}
-	if slices.Contains(e.project("app").Skills, "go-stack") {
+	if slices.Contains(e.project("acme/app").Skills, "go-stack") {
 		t.Errorf("brain.json kept a change its remote refused")
 	}
 }
@@ -131,23 +131,23 @@ func TestAProjectAddJoiningAProjectPushesNothing(t *testing.T) {
 	e := brainEnv(t)
 	e.checkout("/w/app2")
 	r := &recorder{}
-	e.must(r, e.app.AddProject("/w/app2", "app", r))
+	e.must(r, e.app.AddProject("/w/app2", "acme/app", r))
 	if len(e.brain.manifestPushes) != 0 {
 		t.Errorf("manifestPushes %q", e.brain.manifestPushes)
 	}
-	contains(t, r, "checkout /w/app2 (app): listed")
+	contains(t, r, "checkout /w/app2 (acme/app): listed")
 }
 
 func TestAProjectAddSyncsTheCheckoutButNotTheBrainItJustPushed(t *testing.T) {
 	e := brainEnv(t)
 	r := &recorder{}
-	e.must(r, e.app.AddProject("/w/fresh", "fresh", r))
+	e.must(r, e.app.AddProject("/w/fresh", "acme/fresh", r))
 	// The Brain is its remote's once the project is pushed: a sync of the
 	// Brain would only drop the user's work in it.
 	if e.brain.syncs != 0 {
 		t.Errorf("project add synced the Brain %d times", e.brain.syncs)
 	}
-	contains(t, r, "synced   fresh at aaaaaaa in /w/fresh")
+	contains(t, r, "synced   acme/fresh at aaaaaaa in /w/fresh")
 }
 
 func TestUpdateSyncsTheListedCheckoutAroundTheWorkingDirectory(t *testing.T) {
@@ -159,7 +159,7 @@ func TestUpdateSyncsTheListedCheckoutAroundTheWorkingDirectory(t *testing.T) {
 	if e.brain.syncs != 0 {
 		t.Errorf("calls %v: update made the Brain its remote's again", e.brain.calls)
 	}
-	contains(t, r, "pinned   acme/up at 84b741e", "synced   app at aaaaaaa in /w/app")
+	contains(t, r, "pinned   acme/up at 84b741e", "synced   acme/app at aaaaaaa in /w/app")
 }
 
 func TestUpdateOutsideAListedCheckoutOnlyMovesPins(t *testing.T) {

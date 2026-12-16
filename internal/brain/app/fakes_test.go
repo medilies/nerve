@@ -311,7 +311,8 @@ const userPath = "/home/u/.claude/settings.json"
 // files, settings files, what git ignores, and one exclude block per repo.
 type fakeTrees struct {
 	trees       []domain.Tree
-	dirs        map[string]bool // folders: checkouts, and what Link and WriteSettings make on the way
+	origins     map[string]string // origin remotes, by repo
+	dirs        map[string]bool   // folders: checkouts, and what Link and WriteSettings make on the way
 	links       map[string]string
 	dangling    map[string]bool // link targets that do not exist
 	files       map[string]bool
@@ -339,6 +340,11 @@ func (w *fakeTrees) Locate(dir string) (domain.Tree, error) {
 		}
 	}
 	return domain.Tree{}, errors.New("not in a git repo")
+}
+
+func (w *fakeTrees) Origin(dir string) (string, error) {
+	t, err := w.Locate(dir)
+	return w.origins[t.Repo], err
 }
 
 func (w *fakeTrees) Exists(p string) bool {
@@ -537,6 +543,7 @@ func newEnv(t *testing.T) *env {
 		sources: &fakeSources{skills: map[string]domain.Skill{}, tips: map[string]string{}, files: map[string][]app.FileChange{}},
 		machine: &fakeMachine{machine: domain.Machine{Brain: "/brain"}, fail: map[string]error{}, states: map[string]domain.TreeState{}, unreadable: map[string]bool{}},
 		trees: &fakeTrees{dirs: map[string]bool{}, links: map[string]string{}, dangling: map[string]bool{}, files: map[string]bool{},
+			origins:  map[string]string{},
 			settings: map[string]map[string]any{}, unignored: map[string]bool{}, tracked: map[string]bool{},
 			excludes: map[string][]string{}, damaged: map[string]bool{}, lost: map[string]bool{},
 			removeErr: map[string]error{}, readErr: map[string]error{}, frontmatter: map[string]map[string]string{}},
@@ -551,6 +558,12 @@ func newEnv(t *testing.T) *env {
 func (e *env) checkout(dir string) {
 	e.trees.trees = append(e.trees.trees, domain.Tree{Top: dir, Repo: dir + "/.git"})
 	e.trees.dirs[dir] = true
+}
+
+// cloned puts a git working tree at dir, whose origin remote is remote.
+func (e *env) cloned(dir, remote string) {
+	e.checkout(dir)
+	e.trees.origins[dir+"/.git"] = remote
 }
 
 // worktree puts a linked worktree of main at dir.

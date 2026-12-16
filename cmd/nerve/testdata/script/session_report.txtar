@@ -4,16 +4,16 @@
 
 exec nerve init brain
 cd proj
-exec nerve project add app
+exec nerve project add acme/app
 grep '"command": "[^"]* status --hook"' .claude/settings.local.json
 # From outside the checkout, which add would sync.
 cd $WORK
-exec nerve skill add go-stack --project app
+exec nerve skill add go-stack --project acme/app
 cd proj
 cp .claude/settings.local.json $WORK/before.json
 
 exec nerve status --hook
-stdout '^\{"systemMessage":"nerve: checkout [^"]*/proj \(app\): synced at [0-9a-f]{7}, behind the Brain at [0-9a-f]{7}; 1 change waits: nerve sync --here"\}$'
+stdout '^\{"systemMessage":"nerve: checkout [^"]*/proj \(acme/app\): synced at [0-9a-f]{7}, behind the Brain at [0-9a-f]{7}; 1 change waits: nerve sync --here"\}$'
 ! exists .claude/skills/go-stack
 cmp .claude/settings.local.json $WORK/before.json
 
@@ -22,7 +22,7 @@ exec nerve sync --here
 mkdir src
 cd src
 exec sh -c 'eval "$(sed -n "s/.*\"command\": \"\(.*\)\",*$/\1/p" ../.claude/settings.local.json)"'
-stdout '^\{"systemMessage":"nerve: checkout [^"]*/proj \(app\): synced at [0-9a-f]{7}, in step with the Brain"\}$'
+stdout '^\{"systemMessage":"nerve: checkout [^"]*/proj \(acme/app\): synced at [0-9a-f]{7}, in step with the Brain"\}$'
 ! stderr .
 
 -- brain/skills/go-stack/SKILL.md --

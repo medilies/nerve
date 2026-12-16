@@ -3,12 +3,12 @@
 
 exec nerve init brain
 cd proj
-exec nerve project add app
+exec nerve project add acme/app
 exec git clone -q . ../up
 cd ../up
 exec git commit -q --allow-empty -m ahead
 cd ../proj
-exec git remote add origin ../up
+exec git remote set-url origin ../up
 exec git fetch -q origin
 exec git branch -q -u origin/main
 replace $NERVE_CONFIG/config.json '"brain": "~/brain"' '"brain": "relative/path"'

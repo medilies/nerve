@@ -20,7 +20,7 @@ exec git push -q
 cd $WORK
 exec nerve init brain
 cd proj
-exec nerve project add app
+exec nerve project add acme/app
 exec nerve skill add grilling
 exec nerve update
 
@@ -30,7 +30,7 @@ stdout '^changed  skill grilling: SKILL.md \+1 -0 \(at .*/grilling\)$'
 stdout '^pushed   the Brain at [0-9a-f]{7}: nerve: pin acme/up at [0-9a-f]{7}$'
 stdout '^pinned   acme/up at [0-9a-f]{7}$'
 stdout '^linked   .*/proj/.claude/skills/grilling -> '
-stdout '^synced   app at [0-9a-f]{7} in .*/proj$'
+stdout '^synced   acme/app at [0-9a-f]{7} in .*/proj$'
 exec sh -c 'grep -q "\"sha\": \"$(git -C $HOME/github/acme/up.git rev-parse HEAD)\"" $HOME/brain/brain.json'
 exec sh -c 'test "$(git -C $HOME/brain rev-parse HEAD)" = "$(git -C $HOME/brain.git rev-parse main)"'
 cd $WORK/brain

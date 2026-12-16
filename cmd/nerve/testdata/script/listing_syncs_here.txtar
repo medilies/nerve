@@ -3,16 +3,16 @@
 
 exec nerve init brain
 cd proj
-exec nerve project add app
+exec nerve project add acme/app
 exec nerve agent add reviewer explorer
-stdout '^pushed   the Brain at [0-9a-f]{7}: nerve: add agent reviewer, explorer to project app$'
+stdout '^pushed   the Brain at [0-9a-f]{7}: nerve: add agent reviewer, explorer to project acme/app$'
 stdout '^linked   .*/proj/.claude/agents/reviewer.md -> '
 stdout '^linked   .*/proj/.claude/agents/explorer.md -> '
 exists .claude/agents/reviewer.md
 exists .claude/agents/explorer.md
 
 exec nerve agent rm reviewer explorer
-stdout '^pushed   the Brain at [0-9a-f]{7}: nerve: remove agent reviewer, explorer from project app$'
+stdout '^pushed   the Brain at [0-9a-f]{7}: nerve: remove agent reviewer, explorer from project acme/app$'
 ! exists .claude/agents/reviewer.md
 ! exists .claude/agents/explorer.md
 

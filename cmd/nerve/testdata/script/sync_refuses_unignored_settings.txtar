@@ -5,15 +5,15 @@ exec nerve init brain
 cd proj
 mv $HOME/.config/git/ignore $WORK/ignore
 
-! exec nerve project add app
+! exec nerve project add acme/app
 stderr 'git does not ignore .claude/settings.local.json: add \*\*/.claude/settings.local.json to ~/.config/git/ignore'
 ! stdout .
 ! exists .claude
 
 mv $WORK/ignore $HOME/.config/git/ignore
-exec nerve project add app
+exec nerve project add acme/app
 cd $WORK
-exec nerve skill add go-stack --project app
+exec nerve skill add go-stack --project acme/app
 cd proj
 cp .claude/settings.local.json $WORK/before.json
 rm $HOME/.config/git/ignore

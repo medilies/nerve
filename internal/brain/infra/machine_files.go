@@ -66,11 +66,11 @@ func (f MachineFiles) Load() (domain.Machine, error) {
 		if err != nil {
 			return m, fmt.Errorf("%s: checkout %w", path, err)
 		}
-		switch {
-		case c.Project == "":
-			return m, fmt.Errorf("%s: checkout %s has no project: add \"project\": \"<name>\" to it", path, c.Path)
-		case !domain.NamePattern.MatchString(c.Project):
-			return m, fmt.Errorf("%s: checkout %s: project %q must be lowercase words joined by hyphens", path, c.Path, c.Project)
+		if c.Project == "" {
+			return m, fmt.Errorf("%s: checkout %s has no project: add \"project\": \"<owner>/<repo>\" to it", path, c.Path)
+		}
+		if err := domain.CheckProjectName(c.Project); err != nil {
+			return m, fmt.Errorf("%s: checkout %s: %w: rename it by hand, here and in %s", path, c.Path, err, domain.ManifestFile)
 		}
 		if _, ok := m.CheckoutAt(dir); ok {
 			return m, fmt.Errorf("%s: checkout %s is listed twice", path, dir)

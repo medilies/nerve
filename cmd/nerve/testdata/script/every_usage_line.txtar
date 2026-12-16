@@ -3,22 +3,22 @@
 exec nerve init brain
 cd proj
 
-exec nerve project add app
-stdout '^checkout .*/proj \(app\): listed'
+exec nerve project add acme/app
+stdout '^checkout .*/proj \(acme/app\): listed'
 exec nerve project ls
-stdout '^project  app: lists nothing yet$'
+stdout '^project  acme/app: lists nothing yet$'
 exec nerve skill add go-stack
-stdout '^added    skill go-stack to project app$'
+stdout '^added    skill go-stack to project acme/app$'
 exec nerve agent add reviewer
-stdout '^added    agent reviewer to project app$'
+stdout '^added    agent reviewer to project acme/app$'
 exec nerve hook add fmt
-stdout '^added    hook fmt to project app$'
+stdout '^added    hook fmt to project acme/app$'
 exec nerve plugin add gopls@claude-plugins-official
 stdout '^added    plugin gopls@claude-plugins-official'
 exec nerve setting set model opus
-stdout '^set      brain.json \(project app\): model = "opus"$'
+stdout '^set      brain.json \(project acme/app\): model = "opus"$'
 exec nerve setting add permissions.deny Cron
-stdout '^set      brain.json \(project app\): permissions.deny = \["Cron"\]$'
+stdout '^set      brain.json \(project acme/app\): permissions.deny = \["Cron"\]$'
 exec nerve setting set outputStyle terse --user
 stdout '^set      brain.json \(user settings\): outputStyle = "terse"$'
 stdout '^set      .*/\.claude/settings\.json: outputStyle = "terse"$'
@@ -27,29 +27,29 @@ cp ../tdd.md ../brain/skills/tdd/SKILL.md
 exec nerve push 'add tdd'
 stdout '^pushed   the Brain at [0-9a-f]{7}: add tdd$'
 exec nerve sync --here
-stdout 'app is up to date'
+stdout 'acme/app is up to date'
 exec nerve sync --here -f
-stdout 'app is up to date'
+stdout 'acme/app is up to date'
 exec nerve sync
-stdout 'app is up to date'
+stdout 'acme/app is up to date'
 exec nerve status
-stdout '^project  app: 1 skill, 1 agent, 1 hook, 1 plugin, 2 settings$'
+stdout '^project  acme/app: 1 skill, 1 agent, 1 hook, 1 plugin, 2 settings$'
 exec nerve check
 stdout 'no problems'
 exec nerve setting rm permissions.deny=Cron
-stdout '^dropped  setting permissions.deny=Cron from project app$'
+stdout '^dropped  setting permissions.deny=Cron from project acme/app$'
 exec nerve setting rm outputStyle --user
 stdout '^dropped  setting outputStyle from user settings$'
 exec nerve setting rm model
-stdout '^dropped  setting model from project app$'
+stdout '^dropped  setting model from project acme/app$'
 exec nerve plugin rm gopls@claude-plugins-official
-stdout '^dropped  plugin gopls@claude-plugins-official from project app$'
+stdout '^dropped  plugin gopls@claude-plugins-official from project acme/app$'
 exec nerve hook rm fmt --all
-stdout '^dropped  hook fmt from project app$'
+stdout '^dropped  hook fmt from project acme/app$'
 exec nerve agent rm reviewer
-stdout '^dropped  agent reviewer from project app$'
+stdout '^dropped  agent reviewer from project acme/app$'
 exec nerve skill rm go-stack
-stdout '^dropped  skill go-stack from project app$'
+stdout '^dropped  skill go-stack from project acme/app$'
 ! exec nerve update acme/up
 stderr 'acme/up is not a source in brain.json'
 exec nerve allow add statusLine
@@ -58,8 +58,8 @@ exec nerve allow rm statusLine
 stdout '^dropped  statusLine from allowedSettings$'
 exec nerve version
 stdout '^nerve version '
-exec nerve project rm app
-stdout 'project  app: dropped from brain.json'
+exec nerve project rm acme/app
+stdout 'project  acme/app: dropped from brain.json'
 
 exec nerve help
 stdout '^  init <brain> '
@@ -68,9 +68,9 @@ stdout '^  push \[<message>\] '
 stdout '^  update \[<repo>\] \[--diff\] '
 stdout '^  status '
 stdout '^  check '
-stdout '^  project add \[<name>\] '
+stdout '^  project add \[<owner>/<repo>\] '
 stdout '^  project ls '
-stdout '^  project rm <name> '
+stdout '^  project rm <owner>/<repo> '
 stdout '^  skill add\|rm <name>\.\.\. '
 stdout '^  agent add\|rm <name>\.\.\. '
 stdout '^  hook add\|rm <name>\.\.\. '

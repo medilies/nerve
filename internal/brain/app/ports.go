@@ -124,6 +124,9 @@ var ErrUnreadable = errors.New("nerve cannot read its state")
 type Trees interface {
 	// Locate finds the git working tree around dir.
 	Locate(dir string) (domain.Tree, error)
+	// Origin is the URL of the origin remote of the repo around dir, as its
+	// git config writes it, empty when it has none.
+	Origin(dir string) (string, error)
 	Exists(path string) bool  // follows links
 	Present(path string) bool // a link counts, even a broken one
 	// LinkTarget is where the link at path points, false when path is not

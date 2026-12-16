@@ -4,7 +4,7 @@
 
 exec nerve init brain
 cd proj
-exec nerve project add app
+exec nerve project add acme/app
 exec nerve skill add go-stack
 exec nerve agent add reviewer
 exec nerve setting set permissions.deny '["Cron"]'
@@ -20,9 +20,9 @@ grep '"SessionStart"' .claude/settings.local.json
 grep '"deny": \[\n +"Cron"\n +\]' .claude/settings.local.json
 exec git status --porcelain --untracked-files=all
 ! stdout .
-grep '^    "app": \{\n      "skills": \[\n        "go-stack"\n      \],\n      "agents": \[\n        "reviewer"\n      \],$' $HOME/brain/brain.json
+grep '^    "acme/app": \{\n      "skills": \[\n        "go-stack"\n      \],\n      "agents": \[\n        "reviewer"\n      \],$' $HOME/brain/brain.json
 exec nerve status
-stdout '^project  app: 1 skill, 1 agent, 1 setting$'
+stdout '^project  acme/app: 1 skill, 1 agent, 1 setting$'
 
 -- brain/brain.json --
 {"user": {"settings": {"model": "opus"}}}

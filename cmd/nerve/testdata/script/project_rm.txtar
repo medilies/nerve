@@ -6,7 +6,7 @@
 exec nerve init brain
 cd proj
 # What the checkout had before is personal: kept, and reported once.
-exec nerve project add app
+exec nerve project add acme/app
 stdout '^personal .*/proj/.claude/settings.local.json: outputStyle = "terse": kept, the Brain does not set it$'
 stdout '^personal .*/proj/.claude/settings.local.json: env.TOKEN = "x": kept, the Brain does not set it$'
 # Once the Brain sets it the same, it is nerve's.
@@ -17,7 +17,7 @@ exec nerve sync --here
 # The user's own, since the sync.
 replace .claude/settings.local.json '"model": "opus"' '"spinnerTipsEnabled": false, "model": "opus"'
 
-exec nerve project rm app
+exec nerve project rm acme/app
 
 exists .claude/skills
 ! grep nerve .git/info/exclude

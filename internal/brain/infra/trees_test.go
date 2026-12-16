@@ -52,6 +52,32 @@ func TestLocateFindsAWorktreeAndItsRepo(t *testing.T) {
 	}
 }
 
+func TestOriginIsTheRemoteAsGitConfigWritesItFromAnyWorktree(t *testing.T) {
+	e := newTestEnv(t)
+	app := e.repo(e.path("app"))
+	e.write(filepath.Join(app, "README"), "x")
+	e.commit(app)
+	tree := e.path("app-feature")
+	e.git(app, "worktree", "add", "-q", "-b", "feature", tree)
+	w := LocalTrees{}
+
+	if got, err := w.Origin(app); err != nil || got != "" {
+		t.Errorf("origin is %q (%v), want none before one is added", got, err)
+	}
+	// A rewrite of the URL, as insteadOf does, is not what the repo is named.
+	e.git(app, "config", "url.ssh://git@example.org/.insteadOf", "https://github.com/")
+	e.git(app, "remote", "add", "upstream", "https://github.com/other/app.git")
+	e.git(app, "remote", "add", "origin", "https://github.com/acme/app.git")
+	// A second URL is one git pushes to, and never fetches from.
+	e.git(app, "remote", "set-url", "--add", "origin", "https://gitlab.com/mirror/second.git")
+
+	for _, dir := range []string{app, tree} {
+		if got, err := w.Origin(dir); err != nil || got != "https://github.com/acme/app.git" {
+			t.Errorf("origin in %s is %q (%v)", dir, got, err)
+		}
+	}
+}
+
 func TestLocateTakesAWorktreeOfABareRepoAsItsOwnCheckout(t *testing.T) {
 	e := newTestEnv(t)
 	app := e.repo(e.path("app"))
