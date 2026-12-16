@@ -14,5 +14,3 @@ Target: main. Last reviewed commit: 587dc4b, with no uncommitted changes.
 None open.
 
 - Pre-existing: K1.
-
-For the user to confirm, as choices of 587dc4b they have not stated: names in lowercase; `origin` alone; a name given wins over `origin`.
